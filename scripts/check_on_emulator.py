@@ -55,9 +55,16 @@ def wait_for(text, seconds=60):
         if place := find(text):
             return place
         time.sleep(1)
-    screenshot("failure")
-    print(adb("logcat", "-d", "-t", "300", "*:E").decode(errors="replace"))
+    explain_failure()
     sys.exit(f"Never saw: {text}")
+
+
+def explain_failure():
+    screenshot("failure")
+    print("On screen:", adb("exec-out", "cat", "/sdcard/screen.xml", check=False).decode(errors="replace"))
+    print(adb("shell", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", check=False).decode())
+    print("App process:", adb("shell", "pidof", APP, check=False).decode())
+    print(adb("logcat", "-d", "-s", "ReactNativeJS", "ReactNative", "AndroidRuntime", "ActivityManager", "DEBUG").decode(errors="replace"))
 
 
 def tap(text):
