@@ -6,6 +6,8 @@ A personal Android app for planning workouts, doing them with guided timers, and
 
 On your Android phone, open the [latest release](https://github.com/henryarmando/Exerciser/releases/latest), download the `.apk` file and open it. Android asks once for permission to install apps from your browser. Install newer versions the same way, over the old one: your data is kept.
 
+If Android says "There was a problem parsing the package", the download was probably cut short. Delete the file and download it again.
+
 ## Development
 
 You need Node 22.
