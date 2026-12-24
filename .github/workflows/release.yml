@@ -3,7 +3,7 @@ name: Release
 # Publishes the version in package.json, unless that version is already released.
 on:
   push:
-    branches: [main]
+    branches: [main, claude/sleepy-galileo-ur66gp]
   workflow_dispatch:
 
 permissions:
