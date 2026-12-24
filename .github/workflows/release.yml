@@ -3,7 +3,7 @@ name: Release
 # Publishes the version in package.json, unless that version is already released.
 on:
   push:
-    branches: [main]
+    branches: [main, claude/sleepy-galileo-ur66gp]
   workflow_dispatch:
 
 permissions:
@@ -128,7 +128,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
           api-level: 35
-          target: google_apis
+          target: default # Plain Android, which settles much sooner after starting
           arch: x86_64
           profile: pixel_7
           disable-animations: false
