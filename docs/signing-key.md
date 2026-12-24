@@ -19,6 +19,7 @@ openssl rand -hex 24 > password.txt &&
 MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:4096 -sha256 -days 18250 -nodes -subj "/CN=Exerciser" -keyout private.pem -out certificate.pem &&
 openssl pkcs12 -export -name exerciser -inkey private.pem -in certificate.pem -passout file:password.txt -out signing.p12 &&
 openssl base64 -A -in signing.p12 -out key.txt &&
+openssl pkcs12 -in signing.p12 -passin file:password.txt -noout &&
 rm private.pem certificate.pem && echo "Done"
 ```
 
@@ -27,8 +28,10 @@ It ends with `Done`, and your home folder now has an `exerciser-signing` folder 
 ## 2. Add it to GitHub
 
 1. Open [Settings → Secrets and variables → Actions](https://github.com/henryarmando/Exerciser/settings/secrets/actions) in the repository.
-2. Press **New repository secret**. Name it `ANDROID_SIGNING_KEY`, paste everything in `key.txt` as the secret, and press **Add secret**.
+2. Press **New repository secret**. Name it `ANDROID_SIGNING_KEY`, paste everything in `key.txt` as the secret (it is one very long line), and press **Add secret**.
 3. Press **New repository secret** again. Name it `ANDROID_SIGNING_PASSWORD`, paste the line in `password.txt`, and press **Add secret**.
+
+Both files must come from the same run of the block above. If you ever replace one secret, replace both.
 
 ## 3. Keep a copy
 

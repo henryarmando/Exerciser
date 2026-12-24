@@ -37,8 +37,27 @@ jobs:
     if: needs.plan.outputs.needed == 'true'
     uses: ./.github/workflows/test.yml
 
-  build:
+  # Finds a missing or mismatched key now, rather than after the long build.
+  key:
     needs: plan
+    if: needs.plan.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          key="$RUNNER_TEMP/signing.p12"
+          trap 'rm -f "$key"' EXIT
+          base64 --decode <<<"$SIGNING_KEY" >"$key" || true
+          SIGNING_PASSWORD=$(tr -d '[:space:]' <<<"$SIGNING_PASSWORD")
+          if ! openssl pkcs12 -in "$key" -passin env:SIGNING_PASSWORD -noout 2>/dev/null; then
+            echo "::error::The signing key secrets are missing or don't match each other. Follow docs/signing-key.md."
+            exit 1
+          fi
+
+  build:
+    needs: [plan, key]
     if: needs.plan.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -74,13 +93,10 @@ jobs:
           SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
           SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
         run: |
-          if [ -z "$SIGNING_KEY" ] || [ -z "$SIGNING_PASSWORD" ]; then
-            echo "::error::The signing key secrets are missing. Follow docs/signing-key.md."
-            exit 1
-          fi
           key="$RUNNER_TEMP/signing.p12"
           trap 'rm -f "$key"' EXIT
           base64 --decode <<<"$SIGNING_KEY" >"$key"
+          SIGNING_PASSWORD=$(tr -d '[:space:]' <<<"$SIGNING_PASSWORD") # Copying can add a line break
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias exerciser \
             --ks-pass env:SIGNING_PASSWORD --out exerciser.apk app-release.apk
