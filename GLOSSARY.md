@@ -54,6 +54,10 @@ _Avoid_: Workout (for the performed record), log
 What the user actually achieved for a **Workout Item** in a **Session**, which may differ from its **Target**.
 _Avoid_: Actual, score
 
+**Skipped**:
+The state of a **Workout Item** the user passed over during a **Session**. It adds nothing to totals.
+_Avoid_: Missed
+
 **Hand-Logged Session**:
 A **Session** the user entered afterwards instead of carrying it out with the app. It counts like any other **Session**.
 _Avoid_: Manual workout
@@ -80,3 +84,17 @@ The number of **Workout Days** in the current unbroken run. **Rest Days** do not
 
 **Streak Rule**:
 How often the user must have a **Workout Day** to keep a **Streak**: every day, or every other day, meaning never two days in a row without one.
+
+### Progress
+
+**Goal**:
+A total the user wants to reach for one **Exercise**, in one **Tracking Type**, within a week, month or year. It restarts every period.
+_Avoid_: Target
+
+**Growth**:
+The change in an **Exercise**'s total so far this period against the same point in the previous period.
+_Avoid_: Progress, trend
+
+**Personal Best**:
+The user's best single **Result** for an **Exercise**.
+_Avoid_: Record, PR
