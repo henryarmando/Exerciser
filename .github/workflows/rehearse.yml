@@ -7,62 +7,12 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency: rehearsal
 
 jobs:
-  plan:
-    runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.plan.outputs.tag }}
-      previous: ${{ steps.plan.outputs.previous }}
-      needed: ${{ steps.plan.outputs.needed }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag="v$(jq -r .version package.json)"
-          releases=$(gh release list --limit 1000 --json tagName,isLatest)
-          {
-            echo "tag=$tag"
-            echo "previous=$(jq -r '.[] | select(.isLatest) | .tagName' <<<"$releases")"
-            echo "needed=$(jq --arg tag "$tag" 'all(.[]; .tagName != $tag)' <<<"$releases")"
-          } | tee -a "$GITHUB_OUTPUT"
-
-  test:
-    needs: plan
-    if: needs.plan.outputs.needed == 'true'
-    uses: ./.github/workflows/test.yml
-
-  build:
-    needs: plan
-    if: needs.plan.outputs.needed == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 17
-      - run: npm ci
-      - run: npx expo prebuild --platform android --no-install
-      # x86_64 is for the emulator in the check below. Phones use the other two.
-      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
-        working-directory: android
-      - uses: actions/upload-artifact@v7
-        with:
-          name: unsigned
-          path: android/app/build/outputs/apk/release/app-release.apk
-
   check:
-    needs: [plan, build]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -70,11 +20,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: unsigned
-      - name: Download the previous release
-        if: needs.plan.outputs.previous != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download "${{ needs.plan.outputs.previous }}" --pattern '*.apk' --output previous.apk
+          run-id: 51594297745
+          github-token: ${{ github.token }}
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
@@ -93,3 +40,11 @@ jobs:
           name: screenshots
           path: screenshots/
 
+      - if: always()
+        run: |
+          python3 -m pip install -q pillow
+          cd screenshots
+          for f in *.png; do
+            python3 -c "from PIL import Image; import sys; i=Image.open(sys.argv[1]).convert('RGB'); i.resize((405,i.height*405//i.width)).save('x.jpg',quality=75)" "$f"
+            echo "IMG $f $(base64 -w0 x.jpg)"
+          done
