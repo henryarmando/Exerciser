@@ -51,7 +51,8 @@ jobs:
           trap 'rm -f "$key"' EXIT
           base64 --decode <<<"$SIGNING_KEY" >"$key" || true
           SIGNING_PASSWORD=$(tr -d '[:space:]' <<<"$SIGNING_PASSWORD")
-          if ! openssl pkcs12 -in "$key" -passin env:SIGNING_PASSWORD -noout 2>/dev/null; then
+          # Not openssl, which refuses the older encryption that a Mac uses for the key file
+          if ! keytool -list -storetype PKCS12 -keystore "$key" -alias exerciser -storepass:env SIGNING_PASSWORD >/dev/null; then
             echo "::error::The signing key secrets are missing or don't match each other. Follow docs/signing-key.md."
             exit 1
           fi
