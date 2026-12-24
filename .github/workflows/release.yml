@@ -1,0 +1,157 @@
+name: Release
+
+# Publishes the version in package.json, unless that version is already released.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      previous: ${{ steps.plan.outputs.previous }}
+      needed: ${{ steps.plan.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(jq -r .version package.json)"
+          releases=$(gh release list --limit 1000 --json tagName,isLatest)
+          {
+            echo "tag=$tag"
+            echo "previous=$(jq -r '.[] | select(.isLatest) | .tagName' <<<"$releases")"
+            echo "needed=$(jq --arg tag "$tag" 'all(.[]; .tagName != $tag)' <<<"$releases")"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.needed == 'true'
+    uses: ./.github/workflows/test.yml
+
+  # Finds a missing or mismatched key now, rather than after the long build.
+  key:
+    needs: plan
+    if: needs.plan.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          key="$RUNNER_TEMP/signing.p12"
+          trap 'rm -f "$key"' EXIT
+          base64 --decode <<<"$SIGNING_KEY" >"$key" || true
+          SIGNING_PASSWORD=$(tr -d '[:space:]' <<<"$SIGNING_PASSWORD")
+          # Not openssl, which refuses the older encryption that a Mac uses for the key file
+          if ! keytool -list -storetype PKCS12 -keystore "$key" -alias exerciser -storepass:env SIGNING_PASSWORD >/dev/null; then
+            echo "::error::The signing key secrets are missing or don't match each other. Follow docs/signing-key.md."
+            exit 1
+          fi
+
+  build:
+    needs: [plan, key]
+    if: needs.plan.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      # x86_64 is for the emulator in the check below. Phones use the other two.
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+        working-directory: android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned
+          path: android/app/build/outputs/apk/release/app-release.apk
+
+  # Separate from the build, so the signing key is never near third-party packages.
+  sign:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: unsigned
+      - env:
+          SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          key="$RUNNER_TEMP/signing.p12"
+          trap 'rm -f "$key"' EXIT
+          base64 --decode <<<"$SIGNING_KEY" >"$key"
+          SIGNING_PASSWORD=$(tr -d '[:space:]' <<<"$SIGNING_PASSWORD") # Copying can add a line break
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias exerciser \
+            --ks-pass env:SIGNING_PASSWORD --out exerciser.apk app-release.apk
+          "$apksigner" verify --print-certs exerciser.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed
+          path: exerciser.apk
+
+  check:
+    needs: [plan, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed
+      - name: Download the previous release
+        if: needs.plan.outputs.previous != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "${{ needs.plan.outputs.previous }}" --pattern '*.apk' --output previous.apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: 35
+          target: default # Plain Android, which settles much sooner after starting
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: false
+          script: python3 scripts/check_on_emulator.py exerciser.apk previous.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots/
+
+  publish:
+    needs: [plan, test, check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          mv exerciser.apk "exerciser-$TAG.apk"
+          gh release create "$TAG" "exerciser-$TAG.apk" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Exerciser ${TAG#v}" --generate-notes
