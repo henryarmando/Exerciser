@@ -17,7 +17,7 @@ def sh(cmd):
 
 
 def nodes():
-    sh("uiautomator dump /sdcard/s.xml")
+    sh("rm -f /sdcard/s.xml; uiautomator dump /sdcard/s.xml")
     try:
         root = ET.fromstring(adb("exec-out", "cat", "/sdcard/s.xml"))
     except ET.ParseError:
@@ -129,8 +129,10 @@ def check_walk():
         time.sleep(1)
     print("background location:", sh(f"dumpsys package {APP} | grep -E 'LOCATION.*granted'"))
     unlock()
-    print("while running:", shown())
-    tap("Stop test")
+    picture("walk-running")
+    # The clock redraws every second, so uiautomator never sees a settled screen to find the button in
+    width, height = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+    sh(f"input tap {width // 2} {int(height * 0.483)}")
     time.sleep(2)
     result = report("walk")
     measured = int(re.search(r"Distance: (\d+) m", result)[1])
