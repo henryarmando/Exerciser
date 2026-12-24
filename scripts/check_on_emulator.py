@@ -84,6 +84,10 @@ def check_welcome_is_gone(when):
 
 
 def main(new, previous=None):
+    # A slow emulator can report that its own launcher isn't responding, on top of
+    # the app. If Exerciser itself stopped, its text would still never appear.
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+
     if previous and Path(previous).exists():
         adb("install", previous)
         reopen()
