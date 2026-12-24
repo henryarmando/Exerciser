@@ -42,7 +42,7 @@ def tap(*texts, seconds=60):
     end = time.time() + seconds
     while time.time() < end:
         for text, (l, t, r, b) in nodes():
-            if text in texts and b > t:
+            if text.lower() in [x.lower() for x in texts] and b > t:
                 sh(f"input tap {(l + r) // 2} {(t + b) // 2}")
                 print("tapped", text)
                 return
@@ -55,7 +55,7 @@ def tap(*texts, seconds=60):
 def fail(why):
     picture("failure")
     print(shown())
-    print(sh("logcat -d -v time *:W | tail -150"))
+    print(sh("logcat -d -v time ReactNativeJS:V AndroidRuntime:V ActivityManager:W *:S | tail -60"))
     sys.exit(why)
 
 
