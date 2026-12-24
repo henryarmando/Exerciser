@@ -1,0 +1,41 @@
+import { useAppearance } from '../phone/PhoneContext';
+
+/** The Modern look. See docs/design and the spec. */
+export const coral = '#ff6a4d';
+export const ink = '#1c1210';
+
+export const tints = {
+  chest: '#ffd9d0',
+  abdomen: '#ffe9a8',
+  legs: '#cfe6ff',
+  arms: '#e3dafc',
+  cardio: '#c9efdc',
+};
+
+export const fonts = {
+  medium: 'Onest_500Medium',
+  semiBold: 'Onest_600SemiBold',
+  bold: 'Onest_700Bold',
+};
+
+const light = {
+  ground: '#ffffff',
+  text: ink,
+  quietText: '#6b5a55',
+  softGround: '#f6eeeb',
+  selectedTab: tints.chest,
+  selectedTabText: ink,
+};
+
+const dark: typeof light = {
+  ground: ink,
+  text: '#fff4f0',
+  quietText: '#c9b5ae',
+  softGround: '#33231f',
+  selectedTab: coral,
+  selectedTabText: ink,
+};
+
+export function useColors() {
+  return useAppearance().darkMode ? dark : light;
+}

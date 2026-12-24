@@ -1,0 +1,24 @@
+import { loadAsync } from 'expo-font';
+
+import { version } from '../../package.json';
+import type { Phone } from './Phone';
+import { appearance, clock } from './shared';
+
+// The browser preview only. On Android the typeface is built into the app.
+void loadAsync({
+  Onest_500Medium: require('@expo-google-fonts/onest/500Medium/Onest_500Medium.ttf'),
+  Onest_600SemiBold: require('@expo-google-fonts/onest/600SemiBold/Onest_600SemiBold.ttf'),
+  Onest_700Bold: require('@expo-google-fonts/onest/700Bold/Onest_700Bold.ttf'),
+});
+
+const KEY = 'exerciser';
+
+export const realPhone: Phone = {
+  appVersion: version,
+  clock,
+  appearance,
+  storage: {
+    read: () => localStorage.getItem(KEY),
+    write: (text) => localStorage.setItem(KEY, text),
+  },
+};
