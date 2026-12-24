@@ -25,6 +25,18 @@ _Avoid_: Routine, session
 One entry in a **Workout**: either an **Exercise** with a target, or a **Rest**.
 _Avoid_: Step, exercise (for the planned entry)
 
+**Target**:
+What a **Workout Item** asks for: an amount in one of the **Exercise**'s **Tracking Types**, the number of **Sets**, and an optional weight.
+_Avoid_: Goal
+
+**Set**:
+One round of a **Workout Item**'s **Target** amount. An item has one or more, with a pause between them.
+_Avoid_: Round, lap
+
+**Repeat**:
+The pattern on which a **Workout Item** recurs: daily, every other day, weekly or monthly. It belongs to the item, not to the **Workout**.
+_Avoid_: Schedule, recurrence
+
 **Rest**:
 A timed pause planned as a **Workout Item**. It is not an **Exercise** and has no **Category**.
 _Avoid_: Break, rest day
@@ -38,9 +50,21 @@ The state of a **Workout** that has no set time of day.
 The record of what the user actually did when carrying out a **Workout**.
 _Avoid_: Workout (for the performed record), log
 
+**Result**:
+What the user actually achieved for a **Workout Item** in a **Session**, which may differ from its **Target**.
+_Avoid_: Actual, score
+
+**Hand-Logged Session**:
+A **Session** the user entered afterwards instead of carrying it out with the app. It counts like any other **Session**.
+_Avoid_: Manual workout
+
 **Ended Early**:
 A **Session** the user chose to stop before its last **Workout Item**. It still counts as a **Workout Day** if at least one **Exercise** was finished.
 _Avoid_: Failed, cancelled, incomplete
+
+**Missed**:
+The state of a **Workout** whose day has passed with no **Session**.
+_Avoid_: Skipped, failed
 
 ### Consistency
 
