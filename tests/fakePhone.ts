@@ -1,58 +1,153 @@
-import type { AppearanceSettings, Phone } from '../src/phone/Phone';
+import type { AppearanceSettings, LocationReading, Phone, SoundName } from '../src/phone/Phone';
 
 interface Options extends Partial<AppearanceSettings> {
   /** Local time, such as '2026-12-24T09:00'. */
   now?: string;
   /** What an earlier run of the app left in storage. */
   stored?: string | null;
+  /** How the user answers when Android asks for access. */
+  allowsLocation?: boolean;
+  allowsNotifications?: boolean;
+  /** A phone that puts apps to sleep when locked, even one that is running while locked. */
+  stopsLockedApps?: boolean;
 }
 
 export interface FakePhone extends Phone {
   /** Moves the clock, as if time passed or the phone woke up later. */
   moveClockTo(localTime: string): void;
+  /** Lets time pass, waking the app whenever it asked to be. */
+  passTime(seconds: number): void;
   /** Changes the phone's own settings while the app is open. */
   changeAppearance(changes: Partial<AppearanceSettings>): void;
+  /** With the phone locked, the app only runs if it asked to. */
+  lock(): void;
+  unlock(): void;
+  /** What GPS reports next, if the app is listening and able to hear it. */
+  reportLocation(reading: Omit<LocationReading, 'time'>): void;
+  /** Everything heard since the phone was made, as "09:20:00 countdown". */
+  heard: string[];
+  vibrations: number;
+  /** The notification on show, or null. */
+  notification(): string | null;
+  isScreenKeptOn(): boolean;
+  isUsingLocation(): boolean;
 }
 
-/** A phone whose clock, storage and appearance the test controls. */
+/** A phone whose clock, location, storage and settings the test controls. */
 export function fakePhone({
   now = '2026-12-24T09:00',
   stored = null,
   darkMode = false,
   reducedMotion = true, // So tests needn't wait for animations unless they're about them
+  allowsLocation = true,
+  allowsNotifications = true,
+  stopsLockedApps = false,
 }: Options = {}): FakePhone {
-  let time = new Date(now);
+  let time = new Date(now).getTime();
   let settings: AppearanceSettings = { darkMode, reducedMotion };
   const ticks = listeners();
   const appearanceChanges = listeners();
+  const wakes = new Set<{ at: number; listener: () => void }>();
+  const watchers = listeners<LocationReading>();
+  const heard: string[] = [];
+  let vibrations = 0;
+  let isLocked = false;
+  let screenHolds = 0;
+  let locationAllowed = false;
+  let notificationsAllowed = false;
+  let running: { title: string; text: string; usesLocation: boolean } | null = null;
+
+  const isAwake = () => !isLocked || (running !== null && !stopsLockedApps);
+
+  /** Moves time forward, stopping at every wake on the way unless the app is asleep. */
+  function advanceTo(target: number) {
+    while (isAwake()) {
+      const next = [...wakes].sort((a, b) => a.at - b.at)[0];
+      if (!next || next.at > target) break;
+      wakes.delete(next);
+      time = Math.max(time, next.at);
+      next.listener();
+    }
+    time = target;
+    if (!isLocked) ticks.call();
+  }
 
   return {
     appVersion: '1.2.3',
-    clock: { now: () => new Date(time), onTick: ticks.add },
+    clock: {
+      now: () => new Date(time),
+      onTick: ticks.add,
+      wakeAt(at, listener) {
+        const wake = { at: at.getTime(), listener };
+        wakes.add(wake);
+        return () => void wakes.delete(wake);
+      },
+    },
     storage: {
       read: () => stored,
       write: (text) => void (stored = text),
     },
     appearance: { current: () => settings, onChange: appearanceChanges.add },
-
-    moveClockTo(localTime) {
-      time = new Date(localTime);
-      ticks.call();
+    sound: {
+      play: (name: SoundName) => void heard.push(`${new Date(time).toTimeString().slice(0, 8)} ${name}`),
     },
+    vibration: { vibrate: () => void vibrations++ },
+    screen: {
+      keepOn() {
+        screenHolds++;
+        return () => void screenHolds--;
+      },
+    },
+    location: {
+      requestAccess: async () => (locationAllowed = allowsLocation),
+      watch(listener) {
+        if (!locationAllowed) throw new Error('Android refuses location without access');
+        return watchers.add(listener);
+      },
+    },
+    whileLocked: {
+      requestNotificationAccess: async () => (notificationsAllowed = allowsNotifications),
+      start(options) {
+        if (isLocked) throw new Error('Android only allows this while the app is on screen');
+        if (options.usesLocation && !locationAllowed) throw new Error('Android refuses location without access');
+        running = options;
+        return () => void (running = null);
+      },
+    },
+
+    heard,
+    get vibrations() {
+      return vibrations;
+    },
+    notification: () => (running && notificationsAllowed ? running.title : null),
+    isScreenKeptOn: () => screenHolds > 0,
+    isUsingLocation: () => watchers.count() > 0,
+
+    moveClockTo: (localTime) => advanceTo(new Date(localTime).getTime()),
+    passTime: (seconds) => advanceTo(time + seconds * 1000),
     changeAppearance(changes) {
       settings = { ...settings, ...changes };
       appearanceChanges.call();
     },
+    lock: () => void (isLocked = true),
+    unlock() {
+      isLocked = false;
+      advanceTo(time); // Anything that was due while the app slept happens now, late
+    },
+    reportLocation(reading) {
+      if (isAwake() && (!isLocked || running?.usesLocation)) watchers.call({ ...reading, time: new Date(time) });
+    },
   };
 }
 
-function listeners() {
-  const all = new Set<() => void>();
+function listeners<Value = void>() {
+  const all = new Set<(value: Value) => void>();
   return {
-    add(listener: () => void) {
+    add(listener: (value: Value) => void) {
       all.add(listener);
       return () => void all.delete(listener);
     },
-    call: () => all.forEach((listener) => listener()),
+    call: (value: Value) => all.forEach((listener) => listener(value)),
+    count: () => all.size,
   };
 }

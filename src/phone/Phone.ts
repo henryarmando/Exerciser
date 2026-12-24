@@ -9,6 +9,11 @@ export interface Phone {
   clock: Clock;
   storage: Storage;
   appearance: Appearance;
+  sound: Sound;
+  vibration: Vibration;
+  screen: Screen;
+  location: Location;
+  whileLocked: WhileLocked;
 }
 
 type Unsubscribe = () => void;
@@ -20,6 +25,61 @@ export interface Clock {
    * it returns to the screen. Always read `now()`; never count the calls.
    */
   onTick(listener: () => void): Unsubscribe;
+  /**
+   * Calls back once at an exact time. With the phone locked this only works while
+   * `whileLocked` is running, and otherwise comes late. So always read `now()`.
+   */
+  wakeAt(time: Date, listener: () => void): Unsubscribe;
+}
+
+export type SoundName = 'countdown' | 'exerciseComplete' | 'workoutComplete';
+
+export interface Sound {
+  /**
+   * Plays over other apps' audio, which is lowered until the sound ends and never paused.
+   * Nothing else in the app touches other apps' audio.
+   */
+  play(name: SoundName): void;
+}
+
+export interface Vibration {
+  /** One short, light vibration. */
+  vibrate(): void;
+}
+
+export interface Screen {
+  /** Stops the screen turning off by itself. The user can still lock the phone. */
+  keepOn(): Unsubscribe;
+}
+
+export interface Location {
+  /** Asks the user if needed, for access "while using the app" only. */
+  requestAccess(): Promise<boolean>;
+  /**
+   * Reads the position about once a second. Needs access. With the phone locked it
+   * only works while `whileLocked` is running with `usesLocation`.
+   */
+  watch(listener: (reading: LocationReading) => void): Unsubscribe;
+}
+
+export interface LocationReading {
+  latitude: number;
+  longitude: number;
+  /** How far out the phone thinks it may be, in metres. */
+  accuracy: number | null;
+  /** In metres a second. */
+  speed: number | null;
+  time: Date;
+}
+
+export interface WhileLocked {
+  /** Asks the user if needed. Without it the app still runs, but Android hides the notification. */
+  requestNotificationAccess(): Promise<boolean>;
+  /**
+   * Keeps the app running with the phone locked, showing a notification until stopped.
+   * Only call it while the app is on screen.
+   */
+  start(options: { title: string; text: string; usesLocation: boolean }): Unsubscribe;
 }
 
 /** Holds one piece of text. What it means is up to `src/data`. */

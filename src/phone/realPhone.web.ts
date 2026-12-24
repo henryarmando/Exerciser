@@ -15,10 +15,22 @@ const KEY = 'exerciser';
 
 export const realPhone: Phone = {
   appVersion: version,
-  clock,
+  clock: {
+    ...clock,
+    wakeAt(time, listener) {
+      const timeout = setTimeout(listener, time.getTime() - Date.now());
+      return () => clearTimeout(timeout);
+    },
+  },
   appearance,
   storage: {
     read: () => localStorage.getItem(KEY),
     write: (text) => localStorage.setItem(KEY, text),
   },
+  // The preview is for looking at screens, so these do nothing.
+  sound: { play() {} },
+  vibration: { vibrate() {} },
+  screen: { keepOn: () => () => {} },
+  location: { requestAccess: async () => true, watch: () => () => {} },
+  whileLocked: { requestNotificationAccess: async () => true, start: () => () => {} },
 };
