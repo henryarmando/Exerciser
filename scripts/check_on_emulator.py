@@ -54,9 +54,18 @@ def wait_for(text, seconds=60):
     while time.time() < deadline:
         if place := find(text):
             return place
+        close_system_dialog()
         time.sleep(1)
     explain_failure()
     sys.exit(f"Never saw: {text}")
+
+
+def close_system_dialog():
+    """A busy emulator can report, over the app, that its own home screen isn't responding."""
+    if find("isn't responding") and not find("Exerciser isn't responding"):
+        if place := find("Close app"):
+            print("Closed a dialog about another app that isn't responding")
+            adb("shell", "input", "tap", *map(str, place))
 
 
 def explain_failure():
@@ -91,10 +100,6 @@ def check_welcome_is_gone(when):
 
 
 def main(new, previous=None):
-    # A slow emulator can report that its own launcher isn't responding, on top of
-    # the app. If Exerciser itself stopped, its text would still never appear.
-    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
-
     if previous and Path(previous).exists():
         adb("install", previous)
         reopen()
