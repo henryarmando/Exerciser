@@ -1,3 +1,4 @@
+import type { Category } from '../exercises/exercise';
 import { useAppearance } from '../phone/PhoneContext';
 
 /** The Modern look. See docs/design and the spec. */
@@ -10,6 +11,14 @@ export const tints = {
   legs: '#cfe6ff',
   arms: '#e3dafc',
   cardio: '#c9efdc',
+};
+
+export const categoryTints: Record<Category, string> = {
+  Chest: tints.chest,
+  Legs: tints.legs,
+  Arms: tints.arms,
+  Cardio: tints.cardio,
+  Abdomen: tints.abdomen,
 };
 
 export const fonts = {

@@ -1,17 +1,33 @@
+import type { Exercise } from '../exercises/exercise';
+import { starterExercises } from '../exercises/starterExercises';
+
 /**
  * Everything the app keeps, stored as one piece of text.
  *
- * When this shape changes, raise VERSION and turn older data into the new shape
- * in `parse`, so that installing an update never loses anything.
+ * When this shape changes, raise VERSION and add a step to `upgrades`, so that
+ * installing an update never loses anything.
  */
 export interface SavedData {
   version: typeof VERSION;
   welcomeDismissed: boolean;
+  exercises: Exercise[];
+  nextExerciseId: number;
 }
 
-const VERSION = 1;
+const VERSION = 2;
 
-const EMPTY: SavedData = { version: VERSION, welcomeDismissed: false };
+/** Each step turns data of that version into the next one. */
+const upgrades: Record<number, (old: any) => object> = {
+  1: (old) => ({
+    ...old,
+    version: 2,
+    exercises: starterExercises,
+    nextExerciseId: starterExercises.length + 1,
+  }),
+};
+
+/** What the first version of the app started with. The upgrades add the rest. */
+const NEW = { version: 1, welcomeDismissed: false };
 
 export type Loaded =
   | { state: 'ready'; data: SavedData }
@@ -19,11 +35,11 @@ export type Loaded =
   | { state: 'damaged' };
 
 export function parse(text: string | null): Loaded {
-  if (text === null) return { state: 'ready', data: EMPTY };
   try {
-    const data = JSON.parse(text);
-    if (data?.version === VERSION) return { state: 'ready', data };
+    let data = text === null ? NEW : JSON.parse(text);
     if (data?.version > VERSION) return { state: 'too-new' };
+    while (upgrades[data?.version]) data = upgrades[data.version](data);
+    if (data?.version === VERSION) return { state: 'ready', data: data as SavedData };
   } catch {
     // Not JSON, so it's damaged
   }

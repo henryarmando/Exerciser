@@ -20,7 +20,7 @@ WELCOME = "Welcome."
 TODAY = "Nothing planned today"
 TABS = {
     "Calendar": "No workouts yet",
-    "Exercises": "No exercises yet",
+    "Exercises": "Bench press",
     "Today": TODAY,
     "Reports": "Nothing to report yet",
     "Settings": "Nothing to set up",

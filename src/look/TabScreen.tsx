@@ -12,12 +12,16 @@ const CURVE = 46;
 
 interface TabScreenProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
+  /** Sits at the right of the header. */
+  action?: ReactNode;
+  /** Stays in reach at the bottom while the content scrolls. */
+  footer?: ReactNode;
   children: ReactNode;
 }
 
-/** A tab's coral header with its curved lower edge, and the tab's content below. */
-export function TabScreen({ title, subtitle, children }: TabScreenProps) {
+/** A coral header with its curved lower edge, and the screen's content below. */
+export function TabScreen({ title, subtitle, action, footer, children }: TabScreenProps) {
   const colors = useColors();
   const { top } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -34,24 +38,32 @@ export function TabScreen({ title, subtitle, children }: TabScreenProps) {
           />
         </Svg>
         <View style={[styles.heading, { paddingTop: top + 24 }]}>
-          <Words
-            accessibilityRole="header"
-            size={44}
-            weight="bold"
-            color={ink}
-            style={styles.title}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {title}
-          </Words>
-          <Words size={17} color={ink}>
-            {subtitle}
-          </Words>
+          <View style={styles.fill}>
+            <Words
+              accessibilityRole="header"
+              size={44}
+              weight="bold"
+              color={ink}
+              style={styles.title}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {title}
+            </Words>
+            {subtitle && (
+              <Words size={17} color={ink}>
+                {subtitle}
+              </Words>
+            )}
+          </View>
+          {action}
         </View>
       </View>
       <Appear>
-        <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
+        {footer && <View style={styles.footer}>{footer}</View>}
       </Appear>
     </View>
   );
@@ -59,7 +71,8 @@ export function TabScreen({ title, subtitle, children }: TabScreenProps) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  heading: { paddingHorizontal: 26 },
+  heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingLeft: 26, paddingRight: 24 },
   title: { letterSpacing: -1.5 },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 24 },
+  footer: { paddingHorizontal: 24, paddingTop: 12, gap: 10 },
 });

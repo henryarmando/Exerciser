@@ -17,7 +17,7 @@ describe('Tabs', () => {
 
   test.each([
     ['Calendar', 'No workouts yet'],
-    ['Exercises', 'No exercises yet'],
+    ['Exercises', '25 in your library'],
     ['Reports', 'Nothing to report yet'],
     ['Settings', 'Nothing to set up'],
   ])('%s can be reached and explains what will appear there', async (tab, emptyState) => {
@@ -106,7 +106,7 @@ describe('Saved data', () => {
     const phone = fakePhone();
     await openApp(phone);
     await tap('Got it');
-    expect(JSON.parse(phone.storage.read()!)).toMatchObject({ version: 1 });
+    expect(JSON.parse(phone.storage.read()!)).toMatchObject({ version: 2 });
   });
 
   test.each([
