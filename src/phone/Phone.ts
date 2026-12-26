@@ -14,6 +14,8 @@ export interface Phone {
   screen: Screen;
   location: Location;
   whileLocked: WhileLocked;
+  /** Opens Android's share sheet, where the user picks who gets the text, if anyone. */
+  shareText(text: string): void;
 }
 
 type Unsubscribe = () => void;

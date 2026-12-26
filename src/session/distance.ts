@@ -8,6 +8,12 @@ const FASTEST = 12;
 const STILL = 0.5;
 /** Setting off takes a clearer sign than staying in motion, so drift doesn't flicker between the two. */
 const SETTING_OFF = 0.7;
+/**
+ * Some phones report no speed while their user is walking. Getting this many metres away
+ * within this many seconds, and well beyond the accuracy, counts as moving all the same.
+ */
+const CLEARLY_MOVED = 6;
+const CLEARLY_MOVED_WITHIN = 10;
 /** Seconds over which speed is averaged, so one odd reading doesn't look like walking. */
 const SPEED_MEMORY = 3;
 /** Distance is settled in straight steps of at least this many metres, so small wobbles don't add up. */
@@ -43,14 +49,19 @@ export class DistanceMeter {
   metres = 0;
   used = 0;
   dropped = 0;
+  /** How often it gave up on its earlier position, which leaves out the way between the two. */
+  restarts = 0;
   /** The longest time between two usable readings, in seconds. */
   longestGap = 0;
 
   private smoothed: Position | null = null;
   /** The distance up to `counted`. Beyond that it is still a straight line that may change. */
   private settled = 0;
+  private settledAt = -Infinity;
   private counted: Position | null = null;
   private isMoving = false;
+  /** Smoothed positions of the last few seconds, oldest first. */
+  private recent: Position[] = [];
   private rejected: Position[] = [];
 
   add(reading: LocationReading) {
@@ -72,8 +83,18 @@ export class DistanceMeter {
     this.smoothed = smooth(this.smoothed, position, seconds);
 
     const signalWasLost = seconds > SIGNAL_LOST;
+    this.recent = [...this.recent.filter((past) => time - past.time <= CLEARLY_MOVED_WITHIN * 1000), this.smoothed];
+
+    const seemsStill = this.smoothed.speed !== null && this.smoothed.speed < (this.isMoving ? STILL : SETTING_OFF);
+    const clearlyMoved =
+      metresBetween(this.recent[0], this.smoothed) >= Math.max(CLEARLY_MOVED, 2 * position.accuracy);
+    const isStill = seemsStill && !clearlyMoved;
+    // Include the steps it took to notice, but nothing that is settled already
+    if (seemsStill && clearlyMoved && !this.isMoving) {
+      this.counted = this.recent.find((past) => past.time >= this.settledAt) ?? this.smoothed;
+    }
+
     const step = metresBetween(this.counted, this.smoothed);
-    const isStill = this.smoothed.speed !== null && this.smoothed.speed < (this.isMoving ? STILL : SETTING_OFF);
     if (isStill && !signalWasLost) {
       // Settle what was walked before stopping, then follow the drift without counting it.
       const wasMoving = this.isMoving;
@@ -96,6 +117,7 @@ export class DistanceMeter {
     this.settled += step;
     this.metres = Math.max(this.metres, this.settled);
     this.counted = this.smoothed;
+    this.settledAt = this.smoothed?.time ?? this.settledAt;
   }
 
   /** Whether distance is being measured properly right now. */
@@ -115,7 +137,10 @@ export class DistanceMeter {
       metresBetween(previous, position) - previous.accuracy - position.accuracy <=
         (FASTEST * (position.time - previous.time)) / 1000;
     this.rejected = agrees ? [...this.rejected, position] : [position];
-    if (this.rejected.length >= AGREEING) this.restartFrom(position);
+    if (this.rejected.length >= AGREEING) {
+      this.restarts++;
+      this.restartFrom(position);
+    }
   }
 
   private restartFrom(position: Position) {
@@ -123,6 +148,8 @@ export class DistanceMeter {
     this.rejected = [];
     this.smoothed = position;
     this.counted = position;
+    this.recent = [position];
+    this.isMoving = false;
   }
 }
 

@@ -27,6 +27,8 @@ export interface FakePhone extends Phone {
   /** Everything heard since the phone was made, as "09:20:00 countdown". */
   heard: string[];
   vibrations: number;
+  /** What the user was offered to share. */
+  shared: string[];
   /** The notification on show with its clock, as "Timer running 19:59", or null. */
   notification(): string | null;
   isScreenKeptOn(): boolean;
@@ -50,6 +52,7 @@ export function fakePhone({
   const wakes = new Set<{ at: number; listener: () => void }>();
   const watchers = listeners<LocationReading>();
   const heard: string[] = [];
+  const shared: string[] = [];
   let vibrations = 0;
   let isLocked = false;
   let screenHolds = 0;
@@ -115,7 +118,10 @@ export function fakePhone({
       },
     },
 
+    shareText: (text) => void shared.push(text),
+
     heard,
+    shared,
     get vibrations() {
       return vibrations;
     },

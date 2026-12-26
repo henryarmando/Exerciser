@@ -17,6 +17,7 @@ export function LockedPhoneTestScreen({ onClose }: { onClose(): void }) {
   const phone = usePhone();
   const [test, setTest] = useState<Test | null>(null);
   const [results, setResults] = useState<string[]>([]);
+  const [recording, setRecording] = useState<string | null>(null);
   const [, redraw] = useState(0);
   const stopTest = useRef(() => {});
   const isStarting = useRef(false);
@@ -39,6 +40,7 @@ export function LockedPhoneTestScreen({ onClose }: { onClose(): void }) {
   async function askAndBegin(begin: BeginTest, minutes?: number) {
     const usesLocation = minutes === undefined;
     setResults([]);
+    setRecording(null);
     if (usesLocation && !(await phone.location.requestAccess())) {
       setResults(['Distance needs precise location access. Allow it in Android settings. Timers work without it.']);
       return;
@@ -61,6 +63,7 @@ export function LockedPhoneTestScreen({ onClose }: { onClose(): void }) {
       allowScreenOff();
       stopRunning();
       setTest(null);
+      setRecording(begun.recording?.() ?? null);
       setResults([...lines, ...notes]);
     };
     const begun = begin(phone, finish, endsAt, () => redraw((count) => count + 1));
@@ -88,6 +91,7 @@ export function LockedPhoneTestScreen({ onClose }: { onClose(): void }) {
                 {line}
               </Words>
             ))}
+            {recording && <Button label="Share walk recording" onPress={() => phone.shareText(recording)} />}
             <Button label="Start 1-minute timer" primary onPress={() => start(timer(1, 'workoutComplete'), 1)} />
             <Button label="Start 20-minute timer" primary onPress={() => start(timer(20, 'exerciseComplete'), 20)} />
             <Button label="Start GPS walk" primary onPress={() => start(walk)} />
@@ -109,6 +113,7 @@ interface Test {
   /** What to report if the test is stopped now. */
   summary(): string[];
   cancel(): void;
+  recording?(): string;
 }
 
 type BeginTest = (phone: Phone, finish: (results: string[]) => void, endsAt: Date, redraw: () => void) => Test;
@@ -150,8 +155,9 @@ const walk: BeginTest = (phone, _finish, _endsAt, redraw) => {
     summary: () => [
       `Distance: ${Math.round(meter.metres)} m (${(meter.metres / 1609.344).toFixed(2)} miles) in ${minutesAndSeconds(elapsed())}.`,
       `GPS readings: ${meter.used} used, ${meter.dropped} dropped. Longest gap: ${Math.round(meter.longestGap)} s.`,
-      gpsDetails(readings),
+      gpsDetails(readings, meter.restarts),
     ],
+    recording: () => describeWalk(readings),
     cancel: phone.location.watch((reading) => {
       readings.push(reading);
       meter.add(reading);
@@ -161,7 +167,7 @@ const walk: BeginTest = (phone, _finish, _endsAt, redraw) => {
 };
 
 /** For finding out why a distance is off: what the phone itself thought of its accuracy and speed. */
-function gpsDetails(readings: LocationReading[]) {
+function gpsDetails(readings: LocationReading[], restarts: number) {
   const accuracies = readings.flatMap(({ accuracy }) => accuracy ?? []).sort((a, b) => a - b);
   const speeds = readings.flatMap(({ speed }) => speed ?? []);
   const slow = speeds.filter((speed) => speed < 0.5).length;
@@ -171,8 +177,32 @@ function gpsDetails(readings: LocationReading[]) {
   }, 0);
   return (
     `Details: accuracy usually ${Math.round(accuracies[Math.floor(accuracies.length / 2)] ?? 0)} m, ` +
-    `${Math.round(bySpeedAlone)} m by speed alone, ${slow} of ${speeds.length} speeds near zero.`
+    `${Math.round(bySpeedAlone)} m by speed alone, ${slow} of ${speeds.length} speeds near zero, ${restarts} restarts.`
   );
+}
+
+/**
+ * Each reading as "seconds,east,north,accuracy,speed". Positions are metres from the first
+ * reading, so the recording holds the shape of the walk but not where in the world it was.
+ */
+function describeWalk(readings: LocationReading[]) {
+  const [first] = readings;
+  if (!first) return 'No GPS readings.';
+  const metresPerDegree = 111_195;
+  const round = (number: number | null) => (number === null ? '' : String(Math.round(number * 10) / 10));
+  return readings
+    .map(({ time, latitude, longitude, accuracy, speed }) =>
+      [
+        (time.getTime() - first.time.getTime()) / 1000,
+        (longitude - first.longitude) * metresPerDegree * Math.cos((first.latitude * Math.PI) / 180),
+        (latitude - first.latitude) * metresPerDegree,
+        accuracy,
+        speed,
+      ]
+        .map(round)
+        .join(','),
+    )
+    .join('\n');
 }
 
 const twoDigits = (number: number) => String(number).padStart(2, '0');

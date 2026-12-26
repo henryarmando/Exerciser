@@ -197,6 +197,30 @@ describe('A GPS walk with the phone locked', () => {
     expectWithin(await measure(route), 5, 500);
   });
 
+  test.each([
+    ['now and then', (second: number) => second % 60 < 25],
+    ['all the time', () => true],
+  ])('a walk is measured even if the phone wrongly says %s that it stands still', async (_, isWrong) => {
+    const route = record(straight, 500, openSky).map((reading, second) =>
+      isWrong(second) ? { ...reading, speed: 0 } : reading,
+    );
+    expectWithin(await measure(route), 5, 500);
+  });
+
+  test('a recording of the walk can be shared without saying where it was', async () => {
+    const phone = fakePhone();
+    await openTest(phone);
+    await tap('Start GPS walk');
+    await walk(phone, [
+      { ...place(0, 0), accuracy: 4, speed: 0 },
+      { ...place(3, -4), accuracy: 5, speed: 1.44 },
+    ]);
+    await tap('Stop test');
+    expect(phone.shared).toEqual([]);
+    await tap('Share walk recording');
+    expect(phone.shared).toEqual(['0,0,0,4,0\n1,3,-4,5,1.4']);
+  });
+
   test('a first position that was wrong adds no distance', async () => {
     const [first, ...rest] = record(straight, 500, openSky);
     expectWithin(await measure([{ ...first, ...place(0, 2000) }, ...rest]), 5, 500);
