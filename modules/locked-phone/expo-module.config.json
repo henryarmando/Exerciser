@@ -1,0 +1,4 @@
+{
+  "platforms": ["android"],
+  "android": { "modules": ["com.henryarmando.exerciser.lockedphone.LockedPhoneModule"] }
+}

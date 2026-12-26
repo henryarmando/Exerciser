@@ -20,6 +20,8 @@ npm run preview      # the app in a browser, for looking at screens
 ```
 
 - `src/phone` is the phone layer: the only code that touches phone features, behind the interface in `Phone.ts`.
+- `modules/locked-phone` is the phone layer's own Android code, for what must keep working with the screen locked. `scripts/make_sounds.py` makes its sounds.
+- `src/session` is the logic for timers and measuring distance.
 - `src/data` is what the app keeps, and its version.
 - `src/screens` and `src/look` are the five tabs and the Modern look they share.
 - `tests` uses the whole app through the screen, on the fake phone in `fakePhone.ts`. Start from `app.test.tsx`.

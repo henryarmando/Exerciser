@@ -5,11 +5,11 @@ import {
   type ColorSchemeName,
 } from 'react-native';
 
-import type { Appearance, AppearanceSettings, Clock } from './Phone';
+import type { Appearance, AppearanceSettings } from './Phone';
 
-export const clock: Clock = {
+export const clock = {
   now: () => new Date(),
-  onTick(listener) {
+  onTick(listener: () => void) {
     const interval = setInterval(listener, 1000);
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') listener();
