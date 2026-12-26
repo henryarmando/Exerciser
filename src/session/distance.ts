@@ -6,10 +6,14 @@ const WORST_ACCURACY = 25;
 const FASTEST = 12;
 /** Slower than anyone walks, so any movement is GPS drift. In metres a second. */
 const STILL = 0.5;
+/** Setting off takes a clearer sign than staying in motion, so drift doesn't flicker between the two. */
+const SETTING_OFF = 0.7;
 /** Seconds over which speed is averaged, so one odd reading doesn't look like walking. */
 const SPEED_MEMORY = 3;
-/** Distance is added in straight steps of at least this many metres, so small wobbles don't count. */
+/** Distance is settled in straight steps of at least this many metres, so small wobbles don't add up. */
 const STEP = 10;
+/** On stopping, a last part of a step is a wobble if it is shorter than this, or than half the accuracy. */
+const SHORTEST_LAST_STEP = 3;
 /** Without a reported speed, only a longer step can be told apart from drift. */
 const STEP_WITHOUT_SPEED = 25;
 /** How quickly the smoothed position lets go of older readings. In metres a second. */
@@ -35,7 +39,7 @@ interface Position {
  * is bridged with a straight line.
  */
 export class DistanceMeter {
-  /** In metres. It never goes down. */
+  /** In metres. It follows every reading, and never goes down. */
   metres = 0;
   used = 0;
   dropped = 0;
@@ -43,8 +47,10 @@ export class DistanceMeter {
   longestGap = 0;
 
   private smoothed: Position | null = null;
-  /** Where the distance counted so far ends. */
+  /** The distance up to `counted`. Beyond that it is still a straight line that may change. */
+  private settled = 0;
   private counted: Position | null = null;
+  private isMoving = false;
   private rejected: Position[] = [];
 
   add(reading: LocationReading) {
@@ -66,20 +72,30 @@ export class DistanceMeter {
     this.smoothed = smooth(this.smoothed, position, seconds);
 
     const signalWasLost = seconds > SIGNAL_LOST;
-    const isStill = this.smoothed.speed !== null && this.smoothed.speed < STILL;
+    const step = metresBetween(this.counted, this.smoothed);
+    const isStill = this.smoothed.speed !== null && this.smoothed.speed < (this.isMoving ? STILL : SETTING_OFF);
     if (isStill && !signalWasLost) {
-      this.counted = this.smoothed; // Follow the drift without counting it
+      // Settle what was walked before stopping, then follow the drift without counting it.
+      const wasMoving = this.isMoving;
+      this.isMoving = false;
+      if (wasMoving && step >= Math.max(SHORTEST_LAST_STEP, accuracy / 2)) this.settle(step);
+      else this.counted = this.smoothed;
       return;
     }
 
-    const step = metresBetween(this.counted, this.smoothed);
     const needed = signalWasLost
       ? STEP + this.counted.accuracy + position.accuracy
       : Math.max(speed === null ? STEP_WITHOUT_SPEED : STEP, accuracy);
-    if (step >= needed) {
-      this.metres += step;
-      this.counted = this.smoothed;
-    }
+    if (step >= needed) this.settle(step);
+    // Without a speed or a steady signal, a part of a step can't be told apart from drift.
+    else if (speed !== null && !signalWasLost) this.metres = Math.max(this.metres, this.settled + step);
+    this.isMoving = !isStill;
+  }
+
+  private settle(step: number) {
+    this.settled += step;
+    this.metres = Math.max(this.metres, this.settled);
+    this.counted = this.smoothed;
   }
 
   /** Whether distance is being measured properly right now. */

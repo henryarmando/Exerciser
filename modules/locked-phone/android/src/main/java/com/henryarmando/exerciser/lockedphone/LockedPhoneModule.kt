@@ -70,8 +70,8 @@ class LockedPhoneModule : Module() {
       }
     }
 
-    Function("startRunningLocked") { title: String, text: String, withLocation: Boolean ->
-      LockedPhoneService.start(context, title, text, withLocation)
+    Function("startRunningLocked") { title: String, text: String, withLocation: Boolean, endsAt: Double? ->
+      LockedPhoneService.start(context, title, text, withLocation, endsAt?.toLong() ?: 0)
     }
 
     Function("stopRunningLocked") {

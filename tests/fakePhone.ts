@@ -1,4 +1,4 @@
-import type { AppearanceSettings, LocationReading, Phone, SoundName } from '../src/phone/Phone';
+import type { AppearanceSettings, LocationReading, Phone, SoundName, WhileLockedOptions } from '../src/phone/Phone';
 
 interface Options extends Partial<AppearanceSettings> {
   /** Local time, such as '2026-12-24T09:00'. */
@@ -27,7 +27,7 @@ export interface FakePhone extends Phone {
   /** Everything heard since the phone was made, as "09:20:00 countdown". */
   heard: string[];
   vibrations: number;
-  /** The notification on show, or null. */
+  /** The notification on show with its clock, as "Timer running 19:59", or null. */
   notification(): string | null;
   isScreenKeptOn(): boolean;
   isUsingLocation(): boolean;
@@ -55,7 +55,7 @@ export function fakePhone({
   let screenHolds = 0;
   let locationAllowed = false;
   let notificationsAllowed = false;
-  let running: { title: string; text: string; usesLocation: boolean } | null = null;
+  let running: (WhileLockedOptions & { since: number }) | null = null;
 
   const isAwake = () => !isLocked || (running !== null && !stopsLockedApps);
 
@@ -110,7 +110,7 @@ export function fakePhone({
       start(options) {
         if (isLocked) throw new Error('Android only allows this while the app is on screen');
         if (options.usesLocation && !locationAllowed) throw new Error('Android refuses location without access');
-        running = options;
+        running = { ...options, since: time };
         return () => void (running = null);
       },
     },
@@ -119,7 +119,12 @@ export function fakePhone({
     get vibrations() {
       return vibrations;
     },
-    notification: () => (running && notificationsAllowed ? running.title : null),
+    notification() {
+      if (!running || !notificationsAllowed) return null;
+      const milliseconds = running.endsAt ? running.endsAt.getTime() - time : time - running.since;
+      const seconds = Math.round(milliseconds / 1000);
+      return `${running.title} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    },
     isScreenKeptOn: () => screenHolds > 0,
     isUsingLocation: () => watchers.count() > 0,
 

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { TabScreen } from '../look/TabScreen';
 import { coral, ink, useColors } from '../look/theme';
 import { Words } from '../look/Words';
-import type { Phone } from '../phone/Phone';
+import type { LocationReading, Phone } from '../phone/Phone';
 import { usePhone } from '../phone/PhoneContext';
 import { startCountdown } from '../session/countdown';
 import { DistanceMeter } from '../session/distance';
@@ -26,28 +26,32 @@ export function LockedPhoneTestScreen({ onClose }: { onClose(): void }) {
   useEffect(() => phone.clock.onTick(() => redraw((count) => count + 1)), [phone]);
 
   // Asking for access takes a moment, in which a second tap must not start a second test.
-  async function start(kind: 'timer' | 'walk', begin: BeginTest) {
+  async function start(begin: BeginTest, minutes?: number) {
     if (isStarting.current) return;
     isStarting.current = true;
     try {
-      await askAndBegin(kind, begin);
+      await askAndBegin(begin, minutes);
     } finally {
       isStarting.current = false;
     }
   }
 
-  async function askAndBegin(kind: 'timer' | 'walk', begin: BeginTest) {
+  async function askAndBegin(begin: BeginTest, minutes?: number) {
+    const usesLocation = minutes === undefined;
     setResults([]);
-    if (kind === 'walk' && !(await phone.location.requestAccess())) {
+    if (usesLocation && !(await phone.location.requestAccess())) {
       setResults(['Distance needs precise location access. Allow it in Android settings. Timers work without it.']);
       return;
     }
     const canNotify = await phone.whileLocked.requestNotificationAccess();
     const notes = canNotify ? [] : ['Notifications are off, so Android hides the one for this test.'];
+    // Read before anything starts, so the notification and the timer agree
+    const endsAt = new Date(phone.clock.now().getTime() + (minutes ?? 0) * 60_000);
     const stopRunning = phone.whileLocked.start({
-      title: kind === 'timer' ? 'Timer running' : 'Measuring distance',
+      title: usesLocation ? 'Measuring distance' : 'Timer running',
       text: 'Locked-phone test',
-      usesLocation: kind === 'walk',
+      usesLocation,
+      endsAt: usesLocation ? undefined : endsAt,
     });
     const allowScreenOff = phone.screen.keepOn();
 
@@ -59,7 +63,7 @@ export function LockedPhoneTestScreen({ onClose }: { onClose(): void }) {
       setTest(null);
       setResults([...lines, ...notes]);
     };
-    const begun = begin(phone, finish);
+    const begun = begin(phone, finish, endsAt, () => redraw((count) => count + 1));
     stopTest.current = () => finish(begun.summary());
     setTest(begun);
   }
@@ -84,9 +88,9 @@ export function LockedPhoneTestScreen({ onClose }: { onClose(): void }) {
                 {line}
               </Words>
             ))}
-            <Button label="Start 1-minute timer" primary onPress={() => start('timer', timer(1, 'workoutComplete'))} />
-            <Button label="Start 20-minute timer" primary onPress={() => start('timer', timer(20, 'exerciseComplete'))} />
-            <Button label="Start GPS walk" primary onPress={() => start('walk', walk)} />
+            <Button label="Start 1-minute timer" primary onPress={() => start(timer(1, 'workoutComplete'), 1)} />
+            <Button label="Start 20-minute timer" primary onPress={() => start(timer(20, 'exerciseComplete'), 20)} />
+            <Button label="Start GPS walk" primary onPress={() => start(walk)} />
             <Button label="Play countdown beep" onPress={() => phone.sound.play('countdown')} />
             <Button label="Play exercise complete" onPress={() => phone.sound.play('exerciseComplete')} />
             <Button label="Play workout complete" onPress={() => phone.sound.play('workoutComplete')} />
@@ -107,12 +111,11 @@ interface Test {
   cancel(): void;
 }
 
-type BeginTest = (phone: Phone, finish: (results: string[]) => void) => Test;
+type BeginTest = (phone: Phone, finish: (results: string[]) => void, endsAt: Date, redraw: () => void) => Test;
 
 const timer =
   (minutes: number, finalSound: 'exerciseComplete' | 'workoutComplete'): BeginTest =>
-  (phone, finish) => {
-    const endsAt = new Date(phone.clock.now().getTime() + minutes * 60_000);
+  (phone, finish, endsAt) => {
     const beeps: string[] = [];
     const cancel = startCountdown(phone, {
       endsAt,
@@ -132,9 +135,10 @@ const timer =
     };
   };
 
-const walk: BeginTest = (phone) => {
+const walk: BeginTest = (phone, _finish, _endsAt, redraw) => {
   const startedAt = phone.clock.now();
   const meter = new DistanceMeter();
+  const readings: LocationReading[] = [];
   const elapsed = () => Math.floor((phone.clock.now().getTime() - startedAt.getTime()) / 1000);
   return {
     reading: () => `${Math.round(meter.metres)} m`,
@@ -146,10 +150,30 @@ const walk: BeginTest = (phone) => {
     summary: () => [
       `Distance: ${Math.round(meter.metres)} m (${(meter.metres / 1609.344).toFixed(2)} miles) in ${minutesAndSeconds(elapsed())}.`,
       `GPS readings: ${meter.used} used, ${meter.dropped} dropped. Longest gap: ${Math.round(meter.longestGap)} s.`,
+      gpsDetails(readings),
     ],
-    cancel: phone.location.watch((reading) => meter.add(reading)),
+    cancel: phone.location.watch((reading) => {
+      readings.push(reading);
+      meter.add(reading);
+      redraw();
+    }),
   };
 };
+
+/** For finding out why a distance is off: what the phone itself thought of its accuracy and speed. */
+function gpsDetails(readings: LocationReading[]) {
+  const accuracies = readings.flatMap(({ accuracy }) => accuracy ?? []).sort((a, b) => a - b);
+  const speeds = readings.flatMap(({ speed }) => speed ?? []);
+  const slow = speeds.filter((speed) => speed < 0.5).length;
+  const bySpeedAlone = readings.reduce((metres, { speed, time }, index) => {
+    const seconds = index === 0 ? 0 : (time.getTime() - readings[index - 1].time.getTime()) / 1000;
+    return metres + (speed ?? 0) * seconds;
+  }, 0);
+  return (
+    `Details: accuracy usually ${Math.round(accuracies[Math.floor(accuracies.length / 2)] ?? 0)} m, ` +
+    `${Math.round(bySpeedAlone)} m by speed alone, ${slow} of ${speeds.length} speeds near zero.`
+  );
+}
 
 const twoDigits = (number: number) => String(number).padStart(2, '0');
 const minutesAndSeconds = (seconds: number) =>

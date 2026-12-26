@@ -76,10 +76,18 @@ export interface WhileLocked {
   /** Asks the user if needed. Without it the app still runs, but Android hides the notification. */
   requestNotificationAccess(): Promise<boolean>;
   /**
-   * Keeps the app running with the phone locked, showing a notification until stopped.
+   * Keeps the app running with the phone locked, showing a silent notification until stopped.
    * Only call it while the app is on screen.
    */
-  start(options: { title: string; text: string; usesLocation: boolean }): Unsubscribe;
+  start(options: WhileLockedOptions): Unsubscribe;
+}
+
+export interface WhileLockedOptions {
+  title: string;
+  text: string;
+  usesLocation: boolean;
+  /** The notification's clock counts down to this. Without it, it counts up from now. */
+  endsAt?: Date;
 }
 
 /** Holds one piece of text. What it means is up to `src/data`. */

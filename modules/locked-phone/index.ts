@@ -14,7 +14,7 @@ type Events = {
 };
 
 declare class LockedPhoneModule extends NativeModule<Events> {
-  startRunningLocked(title: string, text: string, withLocation: boolean): void;
+  startRunningLocked(title: string, text: string, withLocation: boolean, endsAt: number | null): void;
   stopRunningLocked(): void;
   wakeAfter(id: number, milliseconds: number): void;
   cancelWake(id: number): void;

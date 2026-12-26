@@ -36,7 +36,11 @@ class LockedPhoneService : Service() {
         location or health
       }
     }
-    val notification = notification(intent?.getStringExtra(TITLE), intent?.getStringExtra(TEXT))
+    val notification = notification(
+      intent?.getStringExtra(TITLE),
+      intent?.getStringExtra(TEXT),
+      intent?.getLongExtra(ENDS_AT, 0) ?: 0
+    )
     ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
 
     if (wakeLock == null) {
@@ -61,11 +65,19 @@ class LockedPhoneService : Service() {
     super.onDestroy()
   }
 
-  private fun notification(title: String?, text: String?): Notification {
+  private fun notification(title: String?, text: String?, endsAt: Long): Notification {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      // Low importance: visible, but silent
-      val channel = NotificationChannel(CHANNEL, "Workout in progress", NotificationManager.IMPORTANCE_LOW)
-      (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+      // Many phones hide low-importance notifications on the lock screen, so this one has normal
+      // importance with its sound and vibration removed.
+      val channel = NotificationChannel(CHANNEL, "Workout in progress", NotificationManager.IMPORTANCE_DEFAULT).apply {
+        setSound(null, null)
+        enableVibration(false)
+        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+      }
+      (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).run {
+        createNotificationChannel(channel)
+        deleteNotificationChannel(OLD_CHANNEL)
+      }
     }
     val openApp = packageManager.getLaunchIntentForPackage(packageName)?.let {
       PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -80,15 +92,23 @@ class LockedPhoneService : Service() {
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
       .setOngoing(true)
+      .setOnlyAlertOnce(true)
+      // Android keeps this clock running by itself, down to the end or up from now.
+      .setShowWhen(true)
+      .setUsesChronometer(true)
+      .setChronometerCountDown(endsAt > 0)
+      .setWhen(if (endsAt > 0) endsAt else System.currentTimeMillis())
       .build()
   }
 
   companion object {
-    private const val CHANNEL = "workout"
+    private const val CHANNEL = "workout-in-progress"
+    private const val OLD_CHANNEL = "workout" // Used by 0.2.0. A channel's importance can't be raised later.
     private const val NOTIFICATION_ID = 1
     private const val TITLE = "title"
     private const val TEXT = "text"
     private const val WITH_LOCATION = "withLocation"
+    private const val ENDS_AT = "endsAt"
     private const val LONGEST_USE_MS = 6 * 60 * 60 * 1000L
 
     @Volatile
@@ -96,7 +116,7 @@ class LockedPhoneService : Service() {
     private var service: LockedPhoneService? = null // Main thread only
 
     /** Throws if the app isn't on screen, because Android only allows this from there. */
-    fun start(context: Context, title: String, text: String, withLocation: Boolean) {
+    fun start(context: Context, title: String, text: String, withLocation: Boolean, endsAt: Long) {
       wanted = true
       ContextCompat.startForegroundService(
         context,
@@ -104,6 +124,7 @@ class LockedPhoneService : Service() {
           .putExtra(TITLE, title)
           .putExtra(TEXT, text)
           .putExtra(WITH_LOCATION, withLocation)
+          .putExtra(ENDS_AT, endsAt)
       )
     }
 

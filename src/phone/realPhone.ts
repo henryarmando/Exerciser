@@ -68,8 +68,8 @@ export const realPhone: Phone = {
       if (Number(Platform.Version) < 33) return true; // Older versions don't ask
       return (await PermissionsAndroid.request(PERMISSIONS.POST_NOTIFICATIONS)) === RESULTS.GRANTED;
     },
-    start({ title, text, usesLocation }) {
-      LockedPhone.startRunningLocked(title, text, usesLocation);
+    start({ title, text, usesLocation, endsAt }) {
+      LockedPhone.startRunningLocked(title, text, usesLocation, endsAt?.getTime() ?? null);
       return () => LockedPhone.stopRunningLocked();
     },
   },

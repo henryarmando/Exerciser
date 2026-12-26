@@ -64,8 +64,13 @@ describe('A timer with the phone locked', () => {
     expect(phone.isScreenKeptOn()).toBe(false);
 
     await tap('Start 1-minute timer');
-    expect(phone.notification()).toBe('Timer running');
+    expect(phone.notification()).toBe('Timer running 1:00');
     expect(phone.isScreenKeptOn()).toBe(true);
+
+    phone.lock();
+    await passTime(phone, 15);
+    expect(phone.notification()).toBe('Timer running 0:45');
+    await unlock(phone);
 
     await passTime(phone, 60);
     expect(phone.notification()).toBeNull();
@@ -205,6 +210,24 @@ describe('A GPS walk with the phone locked', () => {
     expect(screen.getByText(/Longest gap: 60 s/)).toBeVisible();
   });
 
+  test('the distance on screen follows every few steps, instead of jumping', async () => {
+    const phone = fakePhone();
+    await openTest(phone);
+    await tap('Start GPS walk');
+    const shown: number[] = [];
+    for (const reading of record(straight, 60, openSky)) {
+      await act(async () => {
+        phone.passTime(1);
+        phone.reportLocation(reading);
+      });
+      shown.push(Number(/^(\d+) m$/.exec(screen.getByText(/^\d+ m$/).props.children)![1]));
+    }
+    const jumps = shown.slice(1).map((metres, index) => metres - shown[index]);
+    expect(Math.min(...jumps)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...jumps)).toBeLessThanOrEqual(4);
+    expectWithin(shown.at(-1)!, 5, 60);
+  });
+
   test('says whether the signal is good', async () => {
     const phone = fakePhone();
     await openTest(phone);
@@ -222,7 +245,7 @@ describe('A GPS walk with the phone locked', () => {
     const phone = fakePhone();
     await openTest(phone);
     await tap('Start GPS walk');
-    expect(phone.notification()).toBe('Measuring distance');
+    expect(phone.notification()).toBe('Measuring distance 0:00');
     expect(phone.isUsingLocation()).toBe(true);
     await tap('Stop test');
     expect(phone.isUsingLocation()).toBe(false);
