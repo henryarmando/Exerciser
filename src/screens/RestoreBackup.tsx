@@ -14,11 +14,11 @@ import { hasResults } from '../session/session';
 
 const problems: Record<Exclude<RestoringState['state'], 'choosing' | 'opening' | 'ready'>, string> = {
   'too-new': 'This backup was made by a newer version of Exerciser. Install the latest version, then restore it.',
-  damaged: 'This backup is damaged or incomplete, so it can’t be restored. Try another copy of it, or an older backup.',
-  unrelated: 'This file isn’t an Exerciser backup. Look for one with a name like “Exerciser backup 2026-12-24.json”.',
+  damaged: "This backup is damaged or incomplete, so it can't be restored. Try another copy of it, or an older backup.",
+  unrelated: `This file isn't an Exerciser backup. Look for one with a name like "Exerciser backup 2026-12-24.json".`,
   tooLarge: 'This file is too large to be an Exerciser backup.',
-  unopened: 'The file couldn’t be opened. If it’s kept online, check your connection, or copy it to this phone first.',
-  unstored: 'The backup couldn’t be stored, perhaps because this phone is full. Free some space, then try again.',
+  unopened: "The file couldn't be opened. If it's kept online, check your connection, or copy it to this phone first.",
+  unstored: "The backup couldn't be stored, perhaps because this phone is full. Free some space, then try again.",
 };
 
 interface RestoreBackupProps {
@@ -37,7 +37,7 @@ export function RestoreBackup({ onCancel, here, saveFirst }: RestoreBackupProps)
     return (
       <FormScreen
         title="Replace?"
-        subtitle="This can’t be undone"
+        subtitle="This can't be undone"
         onCancel={onCancel}
         footer={<Button label="Replace everything" kind="main" onPress={() => replaceWith(backup)} />}
       >
@@ -52,7 +52,7 @@ export function RestoreBackup({ onCancel, here, saveFirst }: RestoreBackupProps)
           <Contents data={backup.data} />
           {backup.data.sessionInProgress && (
             <Words size={17} style={styles.line}>
-              A workout was still going on. You can carry on with it today if it’s from today. Otherwise it’s kept as
+              A workout was still going on. You can carry on with it today if it's from today. Otherwise it's kept as
               ended early.
             </Words>
           )}
@@ -72,7 +72,7 @@ export function RestoreBackup({ onCancel, here, saveFirst }: RestoreBackupProps)
       }
     >
       <Words size={18} style={styles.message}>
-        Choose a backup file. It has a name like “Exerciser backup 2026-12-24.json”. You’ll see what’s in it before
+        Choose a backup file. It has a name like "Exerciser backup 2026-12-24.json". You'll see what's in it before
         anything is replaced.
       </Words>
       {now.state !== 'choosing' && now.state !== 'opening' && (

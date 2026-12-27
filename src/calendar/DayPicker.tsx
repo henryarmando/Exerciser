@@ -37,7 +37,7 @@ export function DayPicker({ chosen, first, onChoose }: DayPickerProps) {
       {/* Each day says its weekday, so a screen reader needn't meet these */}
       <View style={styles.week} aria-hidden importantForAccessibility="no-hide-descendants">
         {[0, 1, 2, 3, 4, 5, 6].map((column) => (
-          <Words key={column} size={14} weight="semiBold" color={colors.quietText} style={styles.weekday}>
+          <Words key={column} size={14} weight="semiBold" color={colors.quietText} maxFontSizeMultiplier={1.2} style={styles.weekday}>
             {WEEKDAYS[(weekStart + column) % 7].slice(0, 3)}
           </Words>
         ))}
@@ -61,6 +61,7 @@ export function DayPicker({ chosen, first, onChoose }: DayPickerProps) {
                 <View style={[styles.number, isChosen && { backgroundColor: tints.cardio }]}>
                   <Words
                     size={17}
+                    maxFontSizeMultiplier={1.4}
                     weight={isChosen ? 'bold' : 'medium'}
                     color={isChosen ? ink : isOff ? colors.quietText : colors.text}
                     style={isOff && styles.off}

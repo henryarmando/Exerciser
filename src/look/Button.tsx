@@ -29,14 +29,21 @@ export function Button({ label, spoken, onPress, kind = 'quiet' }: ButtonProps) 
       onPress={onPress}
       style={({ pressed }) => [styles[kind], { backgroundColor: background, opacity: pressed ? 0.7 : 1 }]}
     >
-      <Words size={kind === 'main' ? 23 : 17} weight={kind === 'quiet' ? 'semiBold' : 'bold'} color={text} style={styles.label}>
+      <Words
+        // The header has a title to leave room for
+        maxFontSizeMultiplier={kind === 'header' ? 1.2 : undefined}
+        size={kind === 'main' ? 23 : 17}
+        weight={kind === 'quiet' ? 'semiBold' : 'bold'}
+        color={text}
+        style={styles.label}
+      >
         {label}
       </Words>
     </Pressable>
   );
 }
 
-const shape = { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 } as const;
+const shape = { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 8 } as const;
 
 const styles = StyleSheet.create({
   label: { textAlign: 'center' },

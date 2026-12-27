@@ -98,5 +98,5 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { flex: 1, letterSpacing: -0.4 },
   amounts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  amount: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 6 },
+  amount: { maxWidth: '100%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 6 },
 });

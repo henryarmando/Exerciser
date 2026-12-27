@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useState, useSyn
 
 import { useSavedDataStore } from '../data/SavedDataContext';
 import { useExercises } from '../exercises/useExercises';
+import { useShowing, useWhileShowing } from '../look/Showing';
 import { usePhone } from '../phone/PhoneContext';
 import type { Day } from '../plan/day';
 import { workoutOn } from '../plan/usePlan';
@@ -43,7 +44,7 @@ export function useSession() {
   const { find } = useExercises();
 
   return {
-    session: useSyncExternalStore(runner.onChange, runner.current),
+    session: useWhileShowing(runner.onChange, runner.current),
     completeSet: runner.completeSet,
     skip: runner.skip,
     addToRest: runner.addToRest,
@@ -76,15 +77,18 @@ export function useRun() {
   return useRunner().run();
 }
 
-/** The time by the Session's own clock, in milliseconds. Follows every second, beep and GPS reading. */
+/** The time by the Session's own clock, in milliseconds. Follows every second, beep and GPS reading, while its screen shows. */
 export function useSessionTime() {
   const { clock } = usePhone();
   const runner = useRunner();
+  const showing = useShowing();
   const [, redraw] = useState(0);
   useEffect(() => {
-    const again = () => redraw((count) => count + 1);
-    const stops = [clock.onTick(again), runner.onChange(again)];
+    const again = () => {
+      if (showing.isShowing()) redraw((count) => count + 1);
+    };
+    const stops = [clock.onTick(again), runner.onChange(again), showing.onChange(again)];
     return () => stops.forEach((stop) => stop());
-  }, [clock, runner]);
+  }, [clock, runner, showing]);
   return runner.now();
 }

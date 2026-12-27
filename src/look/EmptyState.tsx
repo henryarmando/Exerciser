@@ -29,7 +29,7 @@ export function EmptyState({ icon, tint, title, message }: EmptyStateProps) {
 }
 
 const styles = StyleSheet.create({
-  center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 24 },
+  center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
   circle: { width: 132, height: 132, borderRadius: 66, alignItems: 'center', justifyContent: 'center' },
   title: { marginTop: 24, letterSpacing: -0.4, textAlign: 'center' },
   message: { marginTop: 8, maxWidth: 300, lineHeight: 24, textAlign: 'center' },

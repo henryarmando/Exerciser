@@ -57,7 +57,7 @@ export function ExerciseFormScreen({ route, navigation }: NativeStackScreenProps
   const footer =
     original && isDeleting ? (
       <>
-        <Words accessibilityRole="alert" size={17} weight="semiBold" style={styles.message}>
+        <Words accessibilityRole="alert" accessibilityLiveRegion="polite" size={17} weight="semiBold" style={styles.message}>
           Delete {original.name}? You can't undo this.
         </Words>
         <Button label="Delete" kind="main" onPress={() => deleteExercise(original.id)} />
@@ -72,8 +72,8 @@ export function ExerciseFormScreen({ route, navigation }: NativeStackScreenProps
 
   return (
     <FormScreen
-      title={original ? 'Edit' : 'New'}
-      subtitle="Exercise"
+      title={original ? 'Edit exercise' : 'New exercise'}
+      subtitle={original?.name ?? 'For your library'}
       onCancel={navigation.goBack}
       footer={footer}
     >

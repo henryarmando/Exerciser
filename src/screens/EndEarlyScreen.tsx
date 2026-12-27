@@ -36,8 +36,8 @@ export function EndEarlyScreen({ navigation }: NativeStackScreenProps<Screens, '
       onCancel={navigation.goBack}
       footer={
         <>
-          <Button label="Keep going" onPress={navigation.goBack} />
           <Button label="End workout" kind="main" onPress={() => endEarly(reason.trim() || null)} />
+          <Button label="Keep going" onPress={navigation.goBack} />
         </>
       }
     >

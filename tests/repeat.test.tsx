@@ -524,7 +524,7 @@ describe('Changing the Repeat', () => {
     await goTo(phone, '2026-12-26');
     await tap(PUSH_UPS);
     expect(screen.queryByRole('radio', { name: 'Weekly' })).toBeNull();
-    shows('To change or stop it, choose “This and future days”.');
+    shows(`To change or stop it, choose "This and future days".`);
     await choose('radio', FUTURE);
     await choose('radio', 'Every other day');
     await tap('Save');

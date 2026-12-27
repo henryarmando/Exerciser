@@ -88,14 +88,14 @@ function PastPeriod({ progress, today }: { progress: GoalProgress; today: Day })
         </Words>
       </View>
       <View style={styles.words}>
-        <Words size={17} weight="semiBold">
+        <Words size={17} weight="semiBold" maxFontSizeMultiplier={1.35}>
           {dates}
         </Words>
         <Words size={15} color={colors.quietText}>
           {amounts(progress)}
         </Words>
       </View>
-      <Words size={16} weight="semiBold">
+      <Words size={16} weight="semiBold" maxFontSizeMultiplier={1.35}>
         {result}
       </Words>
     </View>

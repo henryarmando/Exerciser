@@ -16,7 +16,7 @@ describe('Tabs', () => {
   });
 
   test.each([
-    ['Calendar', 'Tap a day to see it or plan it.'],
+    ['Calendar', 'Tap a day to see it or plan it'],
     ['Exercises', '25 in your library'],
     ['Reports', 'Nothing to report yet'],
     ['Settings', 'Units'],

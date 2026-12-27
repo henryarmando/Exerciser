@@ -6,8 +6,8 @@ import { exercise, isDoing, passTime, planned, PLANK, PUSH_UPS, saved, shows } f
 
 // In December 2026 the 24th is a Thursday.
 
-const WORKOUT = 'Time for your workout. It’s ready when you are.';
-const NUDGE = 'Keep your streak going. You’re at';
+const WORKOUT = "Time for your workout. It's ready when you are.";
+const NUDGE = "Keep your streak going. You're at";
 
 const finished = (day: string) => ({
   day,
@@ -97,7 +97,7 @@ describe('At the set time of a Workout', () => {
     ]);
   });
 
-  test('a Workout that Repeats monthly has one, though the app isn’t opened in between', async () => {
+  test("a Workout that Repeats monthly has one, though the app isn't opened in between", async () => {
     const { phone, app } = await open({ workouts: { '2026-12-24': null } });
     await openPushUps();
     await choose('radio', 'Monthly');
@@ -184,7 +184,7 @@ describe('At the set time of a Workout', () => {
 });
 
 describe('The evening nudge', () => {
-  test('comes at seven on the day that would break the Streak, also if the app isn’t opened that day', async () => {
+  test("comes at seven on the day that would break the Streak, also if the app isn't opened that day", async () => {
     const { phone, app } = await open({ workoutDays: ['2026-12-22', '2026-12-24'] });
     await app.close();
     phone.moveClockTo('2026-12-31T12:00');
@@ -221,7 +221,7 @@ describe('The evening nudge', () => {
     expect(phone.reminded).toEqual([]);
   });
 
-  test('doesn’t come once an Exercise was finished, also in a Workout ended early', async () => {
+  test("doesn't come once an Exercise was finished, also in a Workout ended early", async () => {
     const stored = JSON.parse(storedWith({ workoutDays: ['2026-12-22'] }));
     stored.workouts = { '2026-12-24': { time: '18:00', items: [PUSH_UPS, PLANK] } };
     const { phone, app } = await open({}, { stored: JSON.stringify(stored) });
@@ -322,7 +322,7 @@ describe('The phone', () => {
     expect(phone.reminded).toEqual([`2026-12-24 11:00:00 ${WORKOUT}`, `2026-12-25 10:00:00 ${WORKOUT}`]);
   });
 
-  test('isn’t handed the same reminders again and again', async () => {
+  test("isn't handed the same reminders again and again", async () => {
     const { phone } = await open({ workoutDays: ['2026-12-23'], workouts: { '2026-12-24': '20:00' } });
     expect(phone.timesRemindersReplaced()).toBe(1);
     await openTab('Settings');
@@ -410,7 +410,7 @@ describe('Settings', () => {
     expect(blocked()).toBeNull();
   });
 
-  test('when refused, says how to turn them on, asks while Android does, then opens the phone’s settings', async () => {
+  test("when refused, says how to turn them on, asks while Android does, then opens the phone's settings", async () => {
     const phone = fakePhone({
       stored: storedWith({ workouts: { '2026-12-24': null } }),
       allowsNotifications: false,
@@ -432,7 +432,7 @@ describe('Settings', () => {
     expect(phone.reminded).toEqual([`2026-12-24 10:00:00 ${WORKOUT}`]);
   });
 
-  test('doesn’t complain with both turned off, and turning one on asks', async () => {
+  test("doesn't complain with both turned off, and turning one on asks", async () => {
     const phone = fakePhone({ stored: storedWith({}) });
     await openApp(phone);
     await openTab('Settings');

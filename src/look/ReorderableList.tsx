@@ -1,4 +1,4 @@
-import { memo, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -32,6 +32,7 @@ export interface Row {
 }
 
 interface ReorderableListProps {
+  /** Keep this and `ordersFor` the same objects until something changes: finding every place a row can go takes a while. */
   rows: Row[];
   /**
    * Every order of the row keys that moving one row can lead to, from first to last,
@@ -58,7 +59,10 @@ const FASTEST = 0.7; // In points a millisecond
  */
 export function ReorderableList({ rows, ordersFor, onReorder }: ReorderableListProps) {
   const [moving, setMoving] = useState<{ key: string; place: number } | null>(null);
-  const places = useMemo(() => new Map(rows.map((row) => [row.key, placesOf(row, rows, ordersFor)])), [rows, ordersFor]);
+  const places = useMemo(() => {
+    const heights = heightsOf(rows);
+    return new Map(rows.map((row) => [row.key, placesOf(row, rows, heights, ordersFor)]));
+  }, [rows, ordersFor]);
   const height = rows.reduce((total, row) => total + row.height, 0);
   const order = (moving && places.get(moving.key)?.orders[moving.place]) ?? rows.map((row) => row.key);
   const tops = topsIn(order, rows);
@@ -69,13 +73,17 @@ export function ReorderableList({ rows, ordersFor, onReorder }: ReorderableListP
   );
   const { setScrolling } = drag;
 
+  // Always the latest, though the functions handed to the rows stay the same
+  const latest = useRef({ places, onReorder });
+  latest.current = { places, onReorder };
+  const move = useCallback((key: string, place: number) => latest.current.onReorder(key, place), []);
   const drop = useCallback(
     (key: string, place: number) => {
       setScrolling(false);
       setMoving(null);
-      if (place !== places.get(key)?.now) onReorder(key, place);
+      if (place !== latest.current.places.get(key)?.now) move(key, place);
     },
-    [setScrolling, places, onReorder],
+    [setScrolling, move],
   );
 
   return (
@@ -90,15 +98,17 @@ export function ReorderableList({ rows, ordersFor, onReorder }: ReorderableListP
           isMoving={moving?.key === row.key}
           drag={drag}
           onDrop={drop}
-          onReorder={onReorder}
+          onReorder={move}
         />
       ))}
     </View>
   );
 }
 
+const heightsOf = (rows: Row[]) => new Map(rows.map((row) => [row.key, row.height]));
+
 function topsIn(order: string[], rows: Row[]) {
-  const heights = new Map(rows.map((row) => [row.key, row.height]));
+  const heights = heightsOf(rows);
   let next = 0;
   return new Map(
     order.map((key) => {
@@ -109,13 +119,20 @@ function topsIn(order: string[], rows: Row[]) {
   );
 }
 
-function placesOf(row: Row, rows: Row[], ordersFor: (key: string) => string[][]): Places {
+function placesOf(row: Row, rows: Row[], heights: Map<string, number>, ordersFor: (key: string) => string[][]): Places {
   if (row.handle === 'none') return { orders: [], tops: [], now: 0 };
   const orders = ordersFor(row.key);
   const index = rows.indexOf(row);
   return {
     orders,
-    tops: orders.map((order) => topsIn(order, rows).get(row.key)!),
+    tops: orders.map((order) => {
+      let top = 0;
+      for (const key of order) {
+        if (key === row.key) break;
+        top += heights.get(key)!;
+      }
+      return top;
+    }),
     now: orders.findIndex((order) => order[index] === row.key),
   };
 }
@@ -165,11 +182,13 @@ function useDrag(listHeight: number, onPlaceChange: (key: string, place: number)
     follow();
   }, false);
 
-  return {
+  const { setActive } = scrolling;
+  // The same object until the list is another height, or every row would be drawn again each time
+  return useMemo(() => ({
     draggedKey,
     draggedTop,
     place,
-    setScrolling: scrolling.setActive,
+    setScrolling: setActive,
     begin(key: string, top: number, rowHeight: number, { tops, now }: Places, fingerY: number) {
       'worklet';
       start.set({ top, finger: fingerY, scrolled: scrolled.get(), rowHeight, tops });
@@ -178,14 +197,14 @@ function useDrag(listHeight: number, onPlaceChange: (key: string, place: number)
       draggedTop.set(top);
       draggedKey.set(key);
       scheduleOnRN(onPlaceChange, key, now);
-      scheduleOnRN(scrolling.setActive, true);
+      scheduleOnRN(setActive, true);
     },
     moveTo(fingerY: number) {
       'worklet';
       finger.set(fingerY);
       follow();
     },
-  };
+  }), [listHeight, onPlaceChange, setActive]);
 }
 
 interface MovableRowProps {
@@ -198,7 +217,8 @@ interface MovableRowProps {
   onReorder(key: string, place: number): void;
 }
 
-function MovableRow({ row, top, places, isMoving, drag, onDrop, onReorder }: MovableRowProps) {
+/** Only drawn again when something about it changes, so that dragging one row doesn't draw them all. */
+const MovableRow = memo(function MovableRow({ row, top, places, isMoving, drag, onDrop, onReorder }: MovableRowProps) {
   const colors = useColors();
   const { reducedMotion } = useAppearance();
   const { key } = row;
@@ -246,7 +266,7 @@ function MovableRow({ row, top, places, isMoving, drag, onDrop, onReorder }: Mov
       )}
     </Animated.View>
   );
-}
+});
 
 interface HandleProps {
   row: Row;
@@ -286,7 +306,7 @@ const Handle = memo(function Handle({ row, position, places, drag, onDrop }: Han
       <View
         aria-hidden
         importantForAccessibility="no-hide-descendants"
-        style={[styles.handle, row.handle === 'quiet' && { opacity: 0.8 }]}
+        style={[styles.handle, row.handle === 'quiet' && { opacity: 0.88 }]}
       >
         <View style={bar} />
         <View style={bar} />

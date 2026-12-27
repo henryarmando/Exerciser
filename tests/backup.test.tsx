@@ -17,7 +17,7 @@ const moveTo = (phone: FakePhone, time: string) => act(async () => phone.moveClo
 async function backUp(phone: FakePhone, name = NAME) {
   await openTab('Settings');
   await tap('Save a backup');
-  shows('✓ Saved, and checked that it’s complete.');
+  shows("✓ Saved, and checked that it's complete.");
   return phone.files[name];
 }
 
@@ -149,7 +149,7 @@ describe('Restoring on a new phone', () => {
     shows('Your reminders are set again too.');
     await tap('Go to today');
     // What was still on the old screen says how saving went
-    before.Settings = before.Settings.replace('✓ Saved, and checked that it’s complete. ', '');
+    before.Settings = before.Settings.replace("✓ Saved, and checked that it's complete. ", '');
     expect(await everythingShown()).toEqual(before);
     expect(saved(phone)).toEqual(saved(old));
     await openTab('Today');
@@ -165,9 +165,9 @@ describe('Restoring on a new phone', () => {
     await restored.close();
     phone.passTime(2 * 24 * 3600);
     expect(phone.reminded).toEqual([
-      '2026-12-24 19:00:00 Keep your streak going. You’re at 2 workout days. Your workout at 7:30 pm can keep it going.',
-      '2026-12-24 19:30:00 Time for your workout. It’s ready when you are.',
-      '2026-12-25 19:30:00 Time for your workout. It’s ready when you are.',
+      "2026-12-24 19:00:00 Keep your streak going. You're at 2 workout days. Your workout at 7:30 pm can keep it going.",
+      "2026-12-24 19:30:00 Time for your workout. It's ready when you are.",
+      "2026-12-25 19:30:00 Time for your workout. It's ready when you are.",
     ]);
   });
 
@@ -236,7 +236,7 @@ describe('Restoring over data', () => {
     const before = saved(phone);
     await pick(phone, OLDER);
     await tap('Save a backup of it first');
-    shows('✓ Saved, and checked that it’s complete.');
+    shows("✓ Saved, and checked that it's complete.");
     await tap('Replace everything');
     await tap('Go to today');
     await pick(phone, phone.files[NAME]);
@@ -252,7 +252,7 @@ describe('Restoring over data', () => {
     await pick(phone, OLDER);
     phone.fillStorage(true);
     await tap('Replace everything');
-    shows(/couldn’t be stored/);
+    shows(/couldn't be stored/);
     shows(UNCHANGED);
     expect(phone.storage.read()).toBe(before);
     phone.fillStorage(false);
@@ -284,7 +284,7 @@ describe('A backup made during a workout', () => {
     return file;
   }
 
-  test('can be carried on with the same day, whatever the new phone’s steady clock says', async () => {
+  test("can be carried on with the same day, whatever the new phone's steady clock says", async () => {
     const file = await backUpMidway();
     const { phone } = await restoreOnNewPhone(file);
     isDoing('Carry on with your workout?');
@@ -326,9 +326,9 @@ describe('Saving a backup', () => {
 
   test.each<[SavedFile, RegExp]>([
     ['cancelled', /^Nothing was saved/],
-    ['noSpace', /^Not saved: there isn’t enough space/],
+    ['noSpace', /^Not saved: there isn't enough space/],
     ['failed', /^Not saved: something went wrong/],
-    ['unsure', /couldn’t be checked, so don’t rely on it/],
+    ['unsure', /couldn't be checked, so don't rely on it/],
   ])('that ends as %s is never said to be saved', async (outcome, message) => {
     const phone = fakePhone();
     await openApp(phone);
@@ -339,14 +339,14 @@ describe('Saving a backup', () => {
     expect(screen.queryByText(/✓ Saved/)).toBeNull();
     phone.whenSaving('saved');
     await tap('Save a backup');
-    shows('✓ Saved, and checked that it’s complete.');
+    shows("✓ Saved, and checked that it's complete.");
   });
 
   test('cut off by the app being closed is told the next time, and only then', async () => {
     const phone = fakePhone({ saveWasCutOff: true });
     const app = await openApp(phone);
     await openTab('Settings');
-    shows(/^Your last backup wasn’t saved/);
+    shows(/^Your last backup wasn't saved/);
     await app.close();
     await openApp(phone);
     await openTab('Settings');
@@ -372,12 +372,12 @@ test('a backup from the first versions of the app is brought up to date', async 
   expect(screen.getByRole('radio', { name: 'Kilometres' })).toBeChecked();
 });
 
-describe('A file that can’t be restored is explained, and changes nothing', () => {
+describe("A file that can't be restored is explained, and changes nothing", () => {
   const data = () => ({ ...JSON.parse(planned(PLANK, rest(9, 30), PUSH_UPS)) });
   const GOOD = backupWith(data());
   const NEWER = /newer version of Exerciser/;
   const DAMAGED = /damaged or incomplete/;
-  const UNRELATED = /isn’t an Exerciser backup/;
+  const UNRELATED = /isn't an Exerciser backup/;
 
   test.each<[string, Parameters<FakePhone['whenOpening']>[0], RegExp]>([
     ['data of a newer version', backupWith({ version: 14, anything: true }), NEWER],
@@ -386,11 +386,11 @@ describe('A file that can’t be restored is explained, and changes nothing', ()
     ['one with a changed number', GOOD.replace('"amount":10', '"amount":90'), DAMAGED],
     ['an empty file', '', DAMAGED],
     ['a photo', '\ufffd\ufffd\ufffdJFIF\u0000', UNRELATED],
-    ['another app’s file', '{"version":13,"notes":[]}', UNRELATED],
+    ["another app's file", '{"version":13,"notes":[]}', UNRELATED],
     ['a list', '[1,2,3]', UNRELATED],
     ['nothing', 'null', UNRELATED],
     ['a file far too large', 'tooLarge', /too large/],
-    ['a file that can’t be read', 'failed', /couldn’t be opened/],
+    ["a file that can't be read", 'failed', /couldn't be opened/],
   ])('%s', async (_, file, message) => {
     const phone = fakePhone();
     await openApp(phone);
@@ -410,13 +410,13 @@ describe('A file that can’t be restored is explained, and changes nothing', ()
   const planOf = (item: object) => ({ workouts: { '2026-12-24': { time: null, items: [item] } } });
   test.each<[string, object]>([
     ['no exercises', { exercises: undefined }],
-    ['exercises that aren’t a list', { exercises: { length: 3 } }],
+    ["exercises that aren't a list", { exercises: { length: 3 } }],
     ['an exercise twice', { exercises: [...data().exercises, data().exercises[0]] }],
     ['a plan with an unknown exercise', planOf(exercise(1, 77, { type: 'reps', amount: 10 }))],
     ['a plan for no day', { workouts: { '2026-02-30': { time: null, items: [] } } }],
-    ['a time that doesn’t exist', { workouts: { '2026-12-24': { time: '25:00', items: [] } } }],
+    ["a time that doesn't exist", { workouts: { '2026-12-24': { time: '25:00', items: [] } } }],
     ['a billion sets', planOf(exercise(1, 1, { type: 'reps', amount: 10, sets: 1e9 }))],
-    ['an amount that isn’t a number', planOf(exercise(1, 1, { type: 'reps', amount: '10' }))],
+    ["an amount that isn't a number", planOf(exercise(1, 1, { type: 'reps', amount: '10' }))],
     ['an unknown kind of item', planOf({ id: 1, kind: 'constructor' })],
     ['ids that would be given out again', { nextItemId: 2 }],
     ['a session on another day than its own', { sessions: session({ day: '2026-12-21' }) }],
@@ -430,7 +430,7 @@ describe('A file that can’t be restored is explained, and changes nothing', ()
         part: { kind: 'rest', item: 4, set: 0, seconds: 30 },
       },
     }],
-    ['a version that isn’t a number', { version: 'constructor' }],
+    ["a version that isn't a number", { version: 'constructor' }],
     ['no version', { version: undefined }],
   ])('data with %s', async (_, changes) => {
     const phone = fakePhone();
@@ -456,7 +456,7 @@ describe('A file that can’t be restored is explained, and changes nothing', ()
   });
 });
 
-describe('When the app’s own data can’t be opened', () => {
+describe("When the app's own data can't be opened", () => {
   const GOOD = backupWith(JSON.parse(planned(PLANK)));
 
   test('a backup can be restored in its place, after saving a copy of what is there', async () => {
@@ -466,7 +466,7 @@ describe('When the app’s own data can’t be opened', () => {
     phone.whenOpening(GOOD);
     await tap('Restore a backup');
     await tap('Choose a backup');
-    shows(/Data that can’t be opened/);
+    shows(/Data that can't be opened/);
     expect(phone.storage.read()).toBe(stored);
     await tap('Save a copy of it first');
     expect(phone.files).toEqual({ 'Exerciser damaged data 2026-12-24.json': stored });

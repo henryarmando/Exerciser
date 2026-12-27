@@ -37,7 +37,7 @@ export function ReminderSettings() {
           </Words>
           <Words size={16} style={styles.blockedText}>
             Exerciser isn't allowed to show notifications yet. Press the button and allow them. If your phone opens
-            its settings instead, turn on notifications there, and also “Reminders” if it's listed.
+            its settings instead, turn on notifications there, and also "Reminders" if it's listed.
           </Words>
           <Pressable
             accessibilityRole="button"

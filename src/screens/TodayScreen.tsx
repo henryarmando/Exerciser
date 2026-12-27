@@ -33,6 +33,7 @@ export function TodayScreen() {
   const { session, start } = useSession();
   const streak = useStreak(day);
   const isPlanned = workout !== undefined;
+  const isFirstTime = [data.workouts, data.repeatingItems, data.sessions].every((all) => Object.keys(all).length === 0);
   const stored = data.sessions[day];
   // Nothing is lost by starting again after one in which nothing was done
   const done = stored && hasResults(stored) ? stored : undefined;
@@ -78,6 +79,8 @@ export function TodayScreen() {
         </>
       }
     >
+      {/* First, so that it is never out of sight below */}
+      {!data.welcomeDismissed && <Welcome />}
       <GoalsReached />
       {isPlanned ? (
         <WorkoutList key={day} day={day} onArrange={onArrange} />
@@ -89,11 +92,12 @@ export function TodayScreen() {
           message={
             done
               ? 'Enjoy the rest. Open today in the calendar to see what you did.'
-              : 'Enjoy the rest, or add an exercise to start a workout for today.'
+              : isFirstTime
+                ? 'Add an exercise to plan your first workout. Then press "Start workout", and Exerciser guides you through it.'
+                : 'Enjoy the rest, or add an exercise to start a workout for today.'
           }
         />
       )}
-      {!data.welcomeDismissed && <Welcome />}
     </TabScreen>
   );
 }
@@ -121,7 +125,7 @@ function Welcome() {
 
 const styles = StyleSheet.create({
   done: { textAlign: 'center', lineHeight: 23, paddingVertical: 14 },
-  welcome: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 34, padding: 10, paddingLeft: 24 },
+  welcome: { marginTop: 4, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 34, padding: 10, paddingLeft: 24 },
   welcomeText: { flex: 1, lineHeight: 21 },
   gotIt: { minHeight: 48, borderRadius: 24, paddingHorizontal: 20, justifyContent: 'center' },
 });

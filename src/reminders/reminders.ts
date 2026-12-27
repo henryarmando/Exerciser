@@ -45,7 +45,7 @@ function remindersOn(day: Day, data: SavedData): Reminder[] {
       title: 'Time for your workout',
       text: isBoth
         ? `Finish one exercise today to keep your streak of ${length}.`
-        : 'It’s ready when you are.',
+        : "It's ready when you are.",
     });
   }
   if (eveningAt && streak > 0 && !isBoth) {
@@ -55,8 +55,8 @@ function remindersOn(day: Day, data: SavedData): Reminder[] {
       title: 'Keep your streak going',
       text:
         time && workoutAt! > eveningAt
-          ? `You’re at ${length}. Your workout at ${timeInWords(time)} can keep it going.`
-          : `You’re at ${length}. Finish one exercise today to keep it going.`,
+          ? `You're at ${length}. Your workout at ${timeInWords(time)} can keep it going.`
+          : `You're at ${length}. Finish one exercise today to keep it going.`,
     });
   }
   return all;

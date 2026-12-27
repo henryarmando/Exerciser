@@ -1,3 +1,5 @@
+import { useCallback, useMemo } from 'react';
+
 import { useSavedData } from '../data/SavedDataContext';
 import { usePhone, useToday } from '../phone/PhoneContext';
 import { dayOf, type Day } from './day';
@@ -33,7 +35,14 @@ export function usePlan(day: Day) {
   const { clock } = usePhone();
   const today = dayOf(useToday());
   const { nextItemId, settings } = data;
-  const { time, items } = listOn(data, day);
+  const { workouts, repeatingItems, usualTimes } = data;
+  const plan = useMemo(
+    () => ({ workouts, repeatingItems, usualTimes, nextItemId }),
+    [workouts, repeatingItems, usualTimes, nextItemId],
+  );
+  // The same objects until the plan changes, so that what is drawn from them needn't be drawn again
+  const { time, items } = useMemo(() => listOn(plan, day), [plan, day]);
+  const workout = useMemo(() => workoutOn(plan, day), [plan, day]);
 
   function savePlan({ workouts, repeatingItems, usualTimes, nextItemId }: Plan) {
     // Asks the clock itself, because the screen may not have noticed midnight yet
@@ -45,15 +54,18 @@ export function usePlan(day: Day) {
     withWorkout({ ...data, nextItemId: nextItemId + idsUsed }, day, { time, items: tidy(changed) });
 
   const usualRest = settings.automaticRests ? settings.defaultRest : null;
-  const repeatOf = (itemId: number) => {
-    const item = data.repeatingItems.find(({ id }) => id === itemId);
-    const part = item && partOn(item, day);
-    return part && { ...part.repeat, until: item.until };
-  };
+  const repeatOf = useCallback(
+    (itemId: number) => {
+      const item = repeatingItems.find(({ id }) => id === itemId);
+      const part = item && partOn(item, day);
+      return part && { ...part.repeat, until: item.until };
+    },
+    [repeatingItems, day],
+  );
   const isRepeating = (itemId: number) => repeatOf(itemId) !== undefined;
 
   return {
-    workout: workoutOn(data, day),
+    workout,
     /** Whether the day is over, so that nothing here changes it any more. */
     isOver: day < today,
     /** How an item Repeats. Undefined if it is for this day alone. */

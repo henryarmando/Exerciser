@@ -7,7 +7,6 @@ import type { Screens } from '../App';
 import { MonthGrid } from '../calendar/MonthGrid';
 import { Button } from '../look/Button';
 import { TabScreen } from '../look/TabScreen';
-import { useColors } from '../look/theme';
 import { Turn } from '../look/Turn';
 import { Words } from '../look/Words';
 import { useToday } from '../phone/PhoneContext';
@@ -15,7 +14,6 @@ import { dayOf, monthAfter, monthInWords, monthOf, type Month } from '../plan/da
 
 export function CalendarScreen() {
   const { navigate } = useNavigation<NativeStackNavigationProp<Screens>>();
-  const colors = useColors();
   const today = dayOf(useToday());
   // Null follows today, so it moves on by itself when a month ends
   const [chosen, setChosen] = useState<Month | null>(null);
@@ -25,7 +23,7 @@ export function CalendarScreen() {
   return (
     <TabScreen
       title="Calendar"
-      subtitle="Your days at a glance"
+      subtitle="Tap a day to see it or plan it"
       action={
         month !== monthOf(today) && (
           <Button label="Today" spoken="Back to today" kind="header" onPress={() => setChosen(null)} />
@@ -46,9 +44,6 @@ export function CalendarScreen() {
         <Turn icon="next" label="Next month" onPress={() => show(monthAfter(month, 1))} />
       </View>
       <MonthGrid month={month} today={today} onOpen={(day) => navigate('Day', { day })} />
-      <Words size={15} color={colors.quietText} style={styles.hint}>
-        Tap a day to see it or plan it.
-      </Words>
     </TabScreen>
   );
 }
@@ -56,5 +51,4 @@ export function CalendarScreen() {
 const styles = StyleSheet.create({
   months: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   month: { flex: 1, textAlign: 'center', letterSpacing: -0.4 },
-  hint: { marginTop: 14 },
 });

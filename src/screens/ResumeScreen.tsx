@@ -1,9 +1,10 @@
 import { StatusBar } from 'expo-status-bar';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { onTimer } from '../amounts/amounts';
 import { Button } from '../look/Button';
+import { FadingScroll } from '../look/FadingScroll';
 import { useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import { useAppearance } from '../phone/PhoneContext';
@@ -39,7 +40,7 @@ export function ResumeScreen({ session, onDecide }: ResumeScreenProps) {
   return (
     <View style={[styles.fill, { backgroundColor: timer.ground, paddingTop: top + 24, paddingBottom: bottom + 24 }]}>
       <StatusBar style={darkMode ? 'light' : 'dark'} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <FadingScroll ground={timer.ground} arrow={timer.text} contentContainerStyle={styles.content}>
         <Words accessibilityRole="header" size={40} weight="bold" color={timer.text} style={styles.title}>
           Carry on with your workout?
         </Words>
@@ -62,7 +63,7 @@ export function ResumeScreen({ session, onDecide }: ResumeScreenProps) {
             {progressOf(session)}
           </Words>
         </View>
-      </ScrollView>
+      </FadingScroll>
       <View style={styles.buttons}>
         <Button label="Carry on" kind="main" onPress={goOn} />
         <Button label="End workout" onPress={end} />

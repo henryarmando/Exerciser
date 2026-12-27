@@ -36,6 +36,7 @@ export function MonthGrid({ month, today, onOpen }: MonthGridProps) {
                 size={14}
                 weight="semiBold"
                 color={colors.quietText}
+                maxFontSizeMultiplier={1.2} // Seven have to fit side by side
                 style={styles.weekday}
               >
                 {name.slice(0, 3)}
@@ -78,7 +79,7 @@ function DayCell({ day, state, isToday, onPress }: DayCellProps) {
       style={({ pressed }) => [styles.day, pressed && { opacity: 0.6 }]}
     >
       <View style={[styles.number, isToday && { backgroundColor: colors.text }]}>
-        <Words size={17} weight={isToday ? 'bold' : 'medium'} color={isToday ? colors.ground : colors.text}>
+        <Words maxFontSizeMultiplier={1.4} size={17} weight={isToday ? 'bold' : 'medium'} color={isToday ? colors.ground : colors.text}>
           {dateOf(day)}
         </Words>
       </View>

@@ -1,5 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useCallback, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { restInWords } from '../amounts/amounts';
@@ -11,8 +12,8 @@ import { ReorderableList, type Row } from '../look/ReorderableList';
 import type { Day } from '../plan/day';
 import { everyLabels } from '../plan/repeat';
 import { usePlan } from '../plan/usePlan';
-import { ordersFor, outlineOf } from '../plan/workout';
-import { ExerciseContent, GapContent, keysOf, useRowHeights } from './WorkoutRows';
+import { ordersFor, outlineOf, type WorkoutItem } from '../plan/workout';
+import { ExerciseContent, GapContent, keysOf, useRowSizes } from './WorkoutRows';
 
 interface WorkoutListProps {
   day: Day;
@@ -23,62 +24,69 @@ interface WorkoutListProps {
 /** A day's Workout, with everything needed to change it. */
 export function WorkoutList({ day, onArrange }: WorkoutListProps) {
   const { navigate } = useNavigation<NativeStackNavigationProp<Screens>>();
-  const { workout, repeatOf, addRestAfter, reorder } = usePlan(day);
-  const { find } = useExercises();
+  const plan = usePlan(day);
+  const { workout, repeatOf } = plan;
+  const { exercises, find } = useExercises();
   const { targetInWords } = useAmounts();
-  const heights = useRowHeights();
-  const items = workout?.items ?? [];
+  const sizes = useRowSizes();
+  const items = workout?.items ?? NOTHING;
+  // What pressing a row does is always the latest, though the rows stay the same until they look different
+  const latest = useRef({ plan, onArrange, navigate, find });
+  latest.current = { plan, onArrange, navigate, find };
 
-  const rows: Row[] = [];
-  const { exercises, gaps } = outlineOf(items);
-  const keys = keysOf(items);
-  exercises.forEach((item, index) => {
-    const exercise = find(item.exerciseId);
-    const repeat = repeatOf(item.id);
-    const repeats = repeat && everyLabels[repeat.every];
-    rows.push({
-      key: keys[index * 2],
-      label: `${exercise.name}, ${targetInWords(item.target)}${repeats ? `, repeats ${repeats.toLowerCase()}` : ''}`,
-      hint: 'Opens it to change or remove',
-      height: heights.exercise,
-      handle: 'plain',
-      content: <ExerciseContent exercise={exercise} target={item.target} repeats={repeats} />,
-      onPress: () => navigate('ExerciseItem', { day, itemId: item.id }),
+  const rows = useMemo(() => {
+    const rows: Row[] = [];
+    const { exercises: planned, gaps } = outlineOf(items);
+    const keys = keysOf(items);
+    planned.forEach((item, index) => {
+      const exercise = latest.current.find(item.exerciseId);
+      const repeat = repeatOf(item.id);
+      const repeats = repeat && everyLabels[repeat.every];
+      rows.push({
+        key: keys[index * 2],
+        label: `${exercise.name}, ${targetInWords(item.target)}${repeats ? `, repeats ${repeats.toLowerCase()}` : ''}`,
+        hint: 'Opens it to change or remove',
+        height: sizes.exercise(exercise.name),
+        handle: 'plain',
+        content: <ExerciseContent exercise={exercise} target={item.target} repeats={repeats} />,
+        onPress: () => latest.current.navigate('ExerciseItem', { day, itemId: item.id }),
+      });
+      if (index === gaps.length) return;
+      const rest = gaps[index];
+      const text = rest ? restInWords(rest.seconds) : '+ Add rest';
+      rows.push({
+        key: keys[index * 2 + 1],
+        height: sizes.gap(text),
+        content: <GapContent text={text} hasRest={rest !== null} />,
+        ...(rest
+          ? {
+              label: `${text}, after ${exercise.name}`,
+              hint: 'Opens it to change or delete',
+              handle: 'quiet',
+              onPress: () => latest.current.navigate('Rest', { day, itemId: rest.id }),
+            }
+          : {
+              label: `Add rest after ${exercise.name}`,
+              hint: '',
+              handle: 'none',
+              onPress: () => {
+                latest.current.onArrange();
+                latest.current.plan.addRestAfter(item.id);
+              },
+            }),
+      });
     });
-    if (index === gaps.length) return;
-    const rest = gaps[index];
-    rows.push({
-      key: keys[index * 2 + 1],
-      height: heights.gap,
-      ...(rest
-        ? {
-            label: `${restInWords(rest.seconds)}, after ${exercise.name}`,
-            hint: 'Opens it to change or delete',
-            handle: 'quiet',
-            content: <GapContent text={restInWords(rest.seconds)} hasRest />,
-            onPress: () => navigate('Rest', { day, itemId: rest.id }),
-          }
-        : {
-            label: `Add rest after ${exercise.name}`,
-            hint: '',
-            handle: 'none',
-            content: <GapContent text="+ Add rest" />,
-            onPress: () => {
-              onArrange();
-              addRestAfter(item.id);
-            },
-          }),
-    });
-  });
+    return rows;
+  }, [items, exercises, repeatOf, targetInWords, sizes, day]);
 
   return (
     <View accessibilityLabel="Workout">
       <ReorderableList
         rows={rows}
-        ordersFor={(key) => ordersFor(items, Number(key)).map(keysOf)}
+        ordersFor={useCallback((key: string) => ordersFor(items, Number(key)).map(keysOf), [items])}
         onReorder={(key, place) => {
           onArrange();
-          reorder(ordersFor(items, Number(key))[place]);
+          plan.reorder(ordersFor(items, Number(key))[place]);
         }}
       />
       <View style={styles.buttons}>
@@ -91,6 +99,8 @@ export function WorkoutList({ day, onArrange }: WorkoutListProps) {
     </View>
   );
 }
+
+const NOTHING: WorkoutItem[] = [];
 
 const styles = StyleSheet.create({
   buttons: { marginTop: 14, gap: 10 },
