@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useColors } from '../look/theme';
 import { Turn } from '../look/Turn';
 import { Words } from '../look/Words';
-import { PERIOD_KINDS } from '../periods/period';
+import { PERIOD_KINDS, type PeriodKind } from '../periods/period';
 import { howLongAgo, periodInWords } from '../periods/words';
 import type { Day } from '../plan/day';
 import type { usePeriod } from './usePeriod';
@@ -13,16 +13,18 @@ interface PeriodPickerProps {
   today: Day;
   /** Where looking back stops, because there is nothing before it. */
   oldest: Day;
+  /** All of them, unless some make no sense on this screen. */
+  kinds?: readonly PeriodKind[];
 }
 
 /** Chooses between day, week, month and year, and goes back and forth in time. */
-export function PeriodPicker({ shown, today, oldest }: PeriodPickerProps) {
+export function PeriodPicker({ shown, today, oldest, kinds = PERIOD_KINDS }: PeriodPickerProps) {
   const colors = useColors();
   const { period, isNow, changeKind, goBack, goForward } = shown;
   return (
     <>
       <View accessibilityRole="radiogroup" style={[styles.kinds, { backgroundColor: colors.softGround }]}>
-        {PERIOD_KINDS.map((kind) => {
+        {kinds.map((kind) => {
           const isChosen = kind === period.kind;
           return (
             <Pressable
