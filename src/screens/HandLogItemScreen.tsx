@@ -12,7 +12,6 @@ import { categoryTints } from '../look/theme';
 import { Words } from '../look/Words';
 import { usePlan } from '../plan/usePlan';
 import { notPlanned } from '../session/handLog';
-import type { SessionExercise } from '../session/session';
 import { useSettings } from '../settings/useSettings';
 
 /** What is typed for one Set, in every way it could be measured. */
