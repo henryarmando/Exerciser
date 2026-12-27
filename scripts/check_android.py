@@ -1,16 +1,19 @@
-"""TEMPORARY: proves on an emulator what the fake phone can't. Usage: check_android.py APK
+"""TEMPORARY: proves on an emulator what the fake phone can't. Usage: check_android.py APK PART
 
-Plans a Workout, reorders it by dragging, survives being killed during a Session, then does the
-Session with the phone locked. Goes on after a failed check, and lists every failure at the end.
+The parts are at the end. Each scenario starts with an empty app, so a failed one doesn't stop the
+next. Goes on after a failed check, and lists every failure at the end.
 """
-import base64, io, re, subprocess, sys, time, xml.etree.ElementTree as ET
-from datetime import datetime
+import base64, io, math, re, subprocess, sys, threading, time, traceback, xml.etree.ElementTree as ET
+from datetime import datetime, timedelta
 from PIL import Image
 
 APP = "com.henryarmando.exerciser"
-REST, PLANK, WALL_SIT = 15, 30, 25
 PIN = "1234"
 failures = []
+
+
+class GaveUp(Exception):
+    pass
 
 
 def adb(*args):
@@ -56,7 +59,7 @@ def give_up(why):
     print("On screen:", shown())
     print(sh("logcat -d -v time ReactNativeJS:V AndroidRuntime:V ActivityManager:W *:S | tail -60"))
     print("CRASHES", sh("logcat -d -b crash"))
-    sys.exit(f"{why}. Failed before that: {failures}")
+    raise GaveUp(why)
 
 
 def find(name, on_screen=None):
@@ -104,12 +107,12 @@ def fill(field, number):
 
 # ---- What Android says the app is doing ----
 
-def notification():
+def notification(channel="workout-in-progress"):
     """The app's notification: its title, text, and which way its clock runs to or from when."""
     records = sh("dumpsys notification --noredact").split("NotificationRecord(")[1:]
     for record in records:
         title = re.search(r"android\.title=\w+ \((.*)\)", record)
-        if f"pkg={APP}" in record[:300] and title:
+        if f"pkg={APP}" in record[:300] and f"(channel={channel} " in record[:600] and title:
             text = re.search(r"android\.text=\w+ \((.*)\)", record)
             flag = lambda name: f"android.{name}=Boolean (true)" in record
             clock = ("down" if flag("chronometerCountDown") else "up") if flag("showChronometer") else None
@@ -165,7 +168,7 @@ def keeps_screen_on():
 
 
 def lock():
-    sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
+    sh(f"locksettings set-pin {PIN}; dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
     time.sleep(1)
     print("force-idle:", sh("dumpsys deviceidle force-idle"), awake(), "lock screen up:", lock_screen_is_up())
 
@@ -175,7 +178,19 @@ def unlock():
     time.sleep(3)
 
 
-# ---- The checks ----
+# ---- Steps the scenarios share ----
+
+def launch():
+    print(sh(f"am start -W -n {APP}/.MainActivity").replace("\n", " "))
+
+
+def fresh():
+    """The app as after installing it, which also takes back every permission."""
+    unlock()
+    sh(f"input keyevent KEYCODE_HOME; pm clear {APP}")
+    launch()
+    wait_for("Nothing planned today", seconds=90)
+
 
 def add(exercise, **fields):
     tap("Add exercise", scroll=True)
@@ -187,217 +202,557 @@ def add(exercise, **fields):
     wait_for("Start workout")
 
 
-def rows(on_screen):
-    """The Exercises planned, from top to bottom."""
-    labels = {label.split(",")[0]: place for _, label, place in on_screen
-              if re.match(r"(Plank|Push-ups|Wall sit), .* set", label) and place[3] > place[1]}  # Upside down if out of view
-    return sorted(labels, key=lambda name: labels[name][1]), labels
-
-
-def plan():
+def set_rest_length(seconds):
     tap("Settings")
     tap("Rest length*", scroll=True)
-    fill("Rest in seconds", REST)
+    fill("Rest in seconds", seconds)
     tap("Save")
-    wait_for(f"Rest length, {REST} seconds")
+    wait_for(f"Rest length, {seconds} seconds")
     tap("Today")
-    add("Plank", Minutes=0, Seconds=PLANK)
-    add("Push-ups", Number_of_reps=10)
-    add("Wall sit", Minutes=0, Seconds=WALL_SIT)
 
 
-def drag():
-    """Push-ups from the middle to the top, holding it at the top edge so that the list scrolls."""
-    for _ in range(2):
-        sh(f"input swipe {width // 2} {int(height * .6)} {width // 2} {int(height * .35)} 300")
-    time.sleep(1.5)
-    for _ in range(6):
-        before, places = rows(nodes())
-        if "Push-ups" in places and places["Push-ups"][3] - places["Push-ups"][1] > 230:  # All 80 of it in view
-            break
-        sh(f"input swipe {width // 2} {int(height * .4)} {width // 2} {int(height * .47)} 600")
-        time.sleep(1.5)
-    else:
-        give_up("Couldn't scroll to Push-ups")
-    picture("before-drag")
-    print("Before the drag:", before, places)
-    _, top, right, bottom = places["Push-ups"]
-    x, y = right + 60, (top + bottom) // 2  # The handle is at the right of the row, 48 wide
-    edge = int(height * .32)
-    sh(f"input motionevent DOWN {x} {y}")
-    for step in range(1, 9):
-        sh(f"input motionevent MOVE {x} {y + (edge - y) * step // 8}")
-    picture("dragging")
-    time.sleep(1.5)
-    sh(f"input motionevent UP {x} {edge}")
-    time.sleep(1.5)
-    after, places_after = rows(nodes())
-    picture("after-drag")
-    print("After the drag:", after, places_after)
-    check("Dragging reorders the list", after == ["Push-ups", "Plank", "Wall sit"], after)
-    scrolled = places_after["Wall sit"][1] - places["Wall sit"][1] if "Wall sit" in places_after else None
-    check("Holding a row at the edge scrolls the list", scrolled and scrolled > 60, f"By {scrolled} pixels")
+def compare(what, times, expected):
+    off = [round(at - wanted, 2) for at, wanted in zip(times, expected)]
+    check(what, len(times) == len(expected) and all(abs(each) < .5 for each in off),
+          f"{len(times)} of {len(expected)}, seconds off: {off}")
 
 
-def start(first_time):
-    tap("Start workout")
-    if first_time:
-        place = wait_for("Allow", seconds=20)
-        picture("asks-for-notifications")
-        touch(place)
-
-
-def kill_and_rebuild():
-    """Android can end an app at any time in the background, and rebuilds its screen from what it kept."""
-    start(first_time=True)
-    time.sleep(2)
-    check("The Session has a service and a notification", service() and notification() is not None)
-    sh("input keyevent KEYCODE_HOME")
-    time.sleep(2)
-    pid = sh(f"pidof {APP}")
-    print("kill:", sh(f"su 0 kill -9 {pid}"))
-    time.sleep(3)
-    check("The app was killed", sh(f"pidof {APP}") != pid, f"{pid}, now {sh(f'pidof {APP}') or 'none'}")
-    check("Killing the app removes its notification", notification() is None)
-    print(sh(f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/.MainActivity"))
-    time.sleep(4)
-    picture("rebuilt")
-    wait_for("Carry on with your workout?")
-    check("The interrupted Session doesn't run until the user says so", notification() is None and not service())
-    tap("Carry on")
-    wait_for("Paused")
-    resumed = notification()
-    check("Carrying on has a service and a paused notification", service() and resumed and resumed[0] == "Push-ups, paused",
-          resumed and resumed[:4])
-    picture("carried-on")
-    tap("End early")
-    tap("End workout")
-    time.sleep(1)
-    tap("Done")
-    wait_for("Start workout")
-    order, _ = rows(nodes())
-    check("The rebuilt app still has the Workout", order == ["Push-ups", "Plank", "Wall sit"], order)
-    check("Rebuilding doesn't crash", not crashes(), crashes())
-
-
-def session():
-    start(first_time=False)
-    time.sleep(5)
-    seen = notification()
-    print("RECORD", seen and seen[4][:5000])
-    check("An untimed Exercise counts up", seen and seen[0] == "Push-ups" and seen[2] == "up", seen and seen[:4])
-    picture("push-ups")
-    main_button = tap("Complete exercise")  # The Rest's "Pause" takes its place
-    touch(main_button)
-    time.sleep(1)
-    paused = notification()
-    check("Pausing stops the notification's clock", paused and paused[0] == "Rest, paused" and paused[2] is None,
-          paused and paused[:4])
-    time.sleep(3)
-    tap("Resume")
-    seen = {}
-    resumed = time.time()
-
-    def look():
-        """Notes the notification each time it changes."""
-        if time.time() - resumed > 240:
-            give_up(f"The Session never got to its end: {seen}")
-        now = notification()
-        key = now and now[:4]
-        if key not in seen:
-            seen[key] = device_time()
-            print(f"{seen[key]:.1f} notification {key}, service {service()}, {awake()}")
-        return key
-
-    sh("settings put system screen_off_timeout 15000")
-    while (key := look()) and key[0] != "Plank":
-        time.sleep(.3)
-    picture("plank")
-    check("The screen is kept on", keeps_screen_on())
-    check("Not locked yet", not lock_screen_is_up())
-    print(sh(f"locksettings set-pin {PIN}"))
-    lock()
-    check("The phone locks", is_locked())
-    while (key := look()) and key[0] != "Wall sit":
-        time.sleep(.5)
-    check("Still locked after moving on twice", is_locked(), awake())
-    print("idle:", sh("dumpsys deviceidle get deep"))
-    sh("input keyevent KEYCODE_WAKEUP")
-    time.sleep(2)
-    check("The lock screen is what shows", lock_screen_is_up())
-    picture("lock-screen")
-    lock()
-    while look():
-        time.sleep(.5)
-    ended = device_time()
-    check("Finished while locked", is_locked(), awake())
-    time.sleep(3)
-    check("No notification after finishing", notification() is None and f"|{APP}|" not in sh("cmd notification list"))
-    check("No service after finishing", not service())
+def nothing_left_running():
+    check("No notification or service is left", notification() is None and not service())
     wake_locks = re.findall(r".*Exerciser:.*", sh("dumpsys power | sed -n '/^Wake Locks/,/^$/p'"))
     check("The app no longer keeps the processor awake", not wake_locks, wake_locks)
 
-    changes = [key for key in seen if key]
-    check("The notification went through every part", [key[0] for key in changes] == ["Rest", "Plank", "Rest", "Wall sit"],
-          [key[0] for key in changes])
-    check("Every clock counts down", all(key[2] == "down" and key[3] for key in changes), changes)
-    for key, following in zip(changes, [*changes[1:], None]):
-        late = seen[following] - key[3] if following else ended - key[3] - 2
-        check(f"{key[0]} ended on time", -0.5 < late < 3, f"Seen {late:.1f} s after its end, looking about once a second")
-    check_sounds(changes)
+
+# ---- Smoke test ----
+
+def smoke():
+    """A short Session, which ends with the phone locked."""
+    fresh()
+    add("Plank", Minutes=0, Seconds=20)
+    tap("Start workout")
+    tap("Allow", seconds=20)
+    until("Plank")
+    lock()
+    check("The phone locks", is_locked())
+    while notification():
+        time.sleep(.5)
+    check("Finished while locked", is_locked(), awake())
+    time.sleep(3)
+    nothing_left_running()
+    unlock()
+    wait_for("Workout complete")
+    picture("finished")
+
+
+def until(title, seconds=60):
+    """Waits until the Session's notification has this title, and returns it."""
+    end = time.time() + seconds
+    while time.time() < end:
+        if (now := notification()) and now[0] == title:
+            return now
+        time.sleep(.3)
+    give_up(f"The notification never said {title}, but {now and now[:4]}")
+
+
+# ---- GPS runs ----
+
+SPEED = 2.5  # Metres a second
+MILE = 1609.344
+
+
+class Walk:
+    """Moves the emulator along a parallel, once a second."""
+    LATITUDE, LONGITUDE = 40.0, -3.0
+
+    def __init__(self):
+        self.metres, self.speed, self.is_on = 0.0, 0.0, True
+        self.log = []  # (device time, metres)
+        self.ahead = device_time() - time.time()
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+
+    def run(self):
+        last = time.time()
+        while self.is_on:
+            now = time.time()
+            self.metres += self.speed * (now - last)
+            last = now
+            east = self.LONGITUDE + self.metres / (111195 * math.cos(math.radians(self.LATITUDE)))
+            answer = adb("emu", "geo", "fix", f"{east:.7f}", f"{self.LATITUDE:.7f}", "600", "10", f"{self.speed * 1.94384:.2f}")
+            if not self.log:
+                print("geo fix:", answer)
+            self.log.append((now + self.ahead, self.metres))
+            time.sleep(max(0, 1 - (time.time() - now)))
+
+    def at(self, moment):
+        after = next((n for n, (at, _) in enumerate(self.log) if at >= moment), len(self.log) - 1)
+        (t0, m0), (t1, m1) = self.log[max(0, after - 1)], self.log[after]
+        return m0 + (m1 - m0) * min(1, max(0, (moment - t0) / ((t1 - t0) or 1)))
+
+    def stop(self):
+        self.is_on = False
+        self.thread.join()
+
+
+def location_requests():
+    """What the app asks Android's location service for at this moment."""
+    now = sh("dumpsys location").split("Event Log")[0]
+    return [line.strip() for line in now.splitlines() if APP in line and "Request[" in line]
+
+
+def has_location_service():
+    types = re.search(r"isForeground=true.*?types=(?:0x)?([0-9a-fA-F]+)", sh(f"dumpsys activity services {APP}"))
+    return bool(types and int(types[1], 16) & 8), types and types[0]
+
+
+def check_no_background_location():
+    package = sh(f"dumpsys package {APP}")
+    print("LOCATION PERMISSIONS", re.findall(r".*_LOCATION.*", package))
+    check("Background location is never asked for or granted", "ACCESS_BACKGROUND_LOCATION" not in package)
+    return "ACCESS_FINE_LOCATION: granted=true" in package
+
+
+def gps_run():
+    fresh()
+    set_rest_length(15)
+    add("Run", Miles="0.1")
+    add("Plank", Minutes=0, Seconds=10)
+    check("Location isn't read before a Session", not location_requests(), location_requests())
+    walk = Walk()
+    time.sleep(3)
+    tap("Start workout")
+    place = wait_for("While using the app", seconds=20)
+    picture("asks-for-location")
+    print("Location question:", shown())
+    touch(place)
+    tap("Allow", seconds=20)
+    walk.speed = SPEED
+    run = until("Run")
+    started = run[3]
+    time.sleep(1.5)
+    picture("run")
+    lock()
+    check("The phone locks", is_locked())
+    check("Location was allowed while using the app", check_no_background_location())
+    requests = location_requests()
+    check("Location is read during the run", requests, requests)
+    check("The service is one that uses location", has_location_service()[0], has_location_service()[1])
+
+    texts, end, began = {}, None, time.time()
+    while (now := notification()) and now[0] != "Ready when you are":
+        if time.time() - began > 200:
+            give_up(f"The run never reached its Target: {texts}")
+        if now[1] not in texts:
+            texts[now[1]] = device_time()
+            print(f"{texts[now[1]]:.1f} {now[:4]}, walked {walk.at(texts[now[1]]) - walk.at(started):.0f} m, {awake()}")
+        if now[2] == "down":
+            end = now[3]
+        time.sleep(.3)
+    held_at = device_time()
+    held = now
+    check("The run is followed by a wait, without a clock", held and held[2] is None, held and held[:4])
+    check("Distance grew while locked", len(texts) >= 4 and is_locked(), list(texts))
+    check("The last seconds count down to the end", end and abs(held_at - end) < 1.5, f"Until {end}, moved on at {held_at:.1f}")
+    end = end or held_at
+    reached = walk.at(end - 3) - walk.at(started)
+    check("The Target is noticed where it is reached", abs(reached - .1 * MILE) < 10, f"After {reached:.0f} of {.1 * MILE:.0f} m")
+    time.sleep(2)
+    check("Location is off after the run", not location_requests(), location_requests())
+    events, _ = audio_events()
+    print("AUDIO EVENTS\n" + "\n".join(line for _, _, line in events))
+    compare("A beep at 3, 2 and 1, and a sound at the end", [at for at, kind, _ in events if kind == "request" and at > started], [end - 3, end - 2, end - 1, end])
+    compare("Other audio comes back", [at for at, kind, _ in events if kind == "abandon" and at > started], [end + 1])
+    walk.speed = 0
+    time.sleep(25)
+    now = notification()
+    check("The Rest is still held after longer than it takes", now and now[0] == "Ready when you are" and is_locked(), now and now[:4])
+    sh("input keyevent KEYCODE_WAKEUP")
+    time.sleep(2)
+    picture("held-lock-screen")
 
     unlock()
-    picture("finished")
+    picture("held")
+    global main_button
+    main_button = tap("I'm ready")
+    rest = until("Rest")
+    check("The Rest counts down from then on", rest[2] == "down" and 10 < rest[3] - device_time() < 16, rest[:4])
+    until("Plank")
+    check("Location stays off", not location_requests(), location_requests())
+    while notification():
+        time.sleep(.5)
     wait_for("Workout complete")
-    check("The screen may turn off again", not keeps_screen_on())
-    tap("Done")
-    wait_for("✓ Today's workout is done*")
-    picture("today-done")
+    result = next((label for label in shown() if label.startswith("Run, ")), "")
+    picture("result")
+    measured = re.search(r"Run, ([\d.]+) miles? in ", result)
+    walked = walk.at(end) - walk.at(started)
+    check("The Result is the way covered", measured and abs(float(measured[1]) * MILE - walked) < 13, f"{result}, walked {walked:.0f} m")
+    time.sleep(3)
+    nothing_left_running()
+    check_no_background_location()
+    walk.stop()
 
 
-def check_sounds(changes):
-    """Each beep and sound takes the focus, and gives it back when it is over."""
-    events, dump = audio_events()
-    print("AUDIO EVENTS\n" + "\n".join(line for _, _, line in events))
-    print("PLAYED\n" + "\n".join(l for l in dump.splitlines() if "NAVIGATION_GUIDANCE" in l and "Focus" not in l)[-3000:])
-    since = changes[0][3] - 5
-    taken = [at for at, kind, _ in events if kind == "request" and at > since]
-    given = [at for at, kind, _ in events if kind == "abandon" and at > since]
-    expect_taken, expect_given = [], []
-    for number, (title, _, _, end) in enumerate(changes):
-        expect_taken += [end - 3, end - 2, end - 1]
-        last = number == len(changes) - 1
-        if title != "Rest":
-            expect_taken.append(end)
-        expect_given.append(end + (.2 if title == "Rest" else 2 if last else 1))
+def gps_refused():
+    fresh()
+    add("Run", Miles="0.05")
+    tap("Start workout")
+    wait_for("While using the app", seconds=20)
+    tap("Don*")
+    tap("Allow", seconds=20)
+    run = until("Run")
+    time.sleep(8)
+    picture("run-refused")
+    check("Without location the notification says no distance", "so far" not in notification()[1], notification()[:4])
+    check("Without access location isn't read", not location_requests() and not has_location_service()[0], has_location_service()[1])
+    check("Location wasn't allowed", not check_no_background_location())
+    # uiautomator doesn't see a screen that changes every second, so go by where the main button was
+    for up in 0, 80, -80, 160, -160:
+        left, top, right, bottom = main_button or (0, int(height * .62), width, int(height * .7))
+        touch((left, top - up, right, bottom - up))
+        time.sleep(2)
+        if not notification():
+            break
+    ended = device_time()
+    wait_for("Workout complete")
+    picture("refused-result")
+    result = next((label for label in shown() if label.startswith("Run, ")), "")
+    check("The run is completed by hand", re.fullmatch(r"Run, 0\.05 miles in \d+ seconds", result), f"{result}, after {ended - run[3]:.0f} s")
+    nothing_left_running()
 
-    def compare(what, times, expected):
-        off = [round(at - wanted, 2) for at, wanted in zip(times, expected)]
-        check(what, len(times) == len(expected) and all(abs(each) < .5 for each in off), f"Seconds off: {off}")
 
-    compare("Audio focus is taken at every beep and sound, and at no other time", taken, expect_taken)
-    compare("Audio focus is given back after each run of sounds", given, expect_given)
-    kinds = {re.search(r"req=(\d)", line)[1] for _, kind, line in events if kind == "request"}
-    check("Other audio is only lowered, for a moment", kinds == {"3"}, f"req={kinds}, where 3 is transient, may duck")
-    stack = re.search(r"Audio Focus stack entries.*?(?=\n\s*\n)", dump, re.S)
-    check("Nothing holds the audio focus afterwards", stack and APP not in stack[0], stack and stack[0])
+# ---- Reminders ----
 
+WORKOUT = "Time for your workout"
+NUDGE = "Keep your streak going"
+
+
+def alarms():
+    """When the reminders' alarms are set for, on the phone's clock, and how exactly."""
+    dump = sh("dumpsys alarm")
+    found = re.findall(r"tag=\*walarm\*:\S*RemindersReceiver\s+type=(\w+) origWhen=(\S+ \S+) window=(\S+)", dump)
+    if not found:
+        print("ALARM LINES", re.findall(r".*RemindersReceiver.*", dump)[:6])
+    return found
+
+
+def check_alarm(what, wanted, seconds=5):
+    """Exactly one, at 'YYYY-MM-DD HH:MM'."""
+    end = time.time() + seconds
+    while True:
+        found = alarms()
+        passed = len(found) == 1 and found[0][0] == "RTC_WAKEUP" and found[0][1].startswith(wanted) and found[0][2] == "0"
+        if passed or time.time() > end:
+            return check(what, passed, f"{found}, wanted {wanted}")
+        time.sleep(1)
+
+
+def local(moment=None):
+    """The phone's date and time, at this moment or at one in seconds."""
+    return sh("date" + (f" -d @{int(moment)}" if moment else "") + " '+%Y-%m-%d %H:%M'")
+
+
+def set_time(clock):
+    """Gives today's Workout this time, as 'HH:MM'."""
+    hour, minute = map(int, clock.split(":"))
+    on_screen = nodes()
+    tap("Change time" if find("Change time", on_screen) else "Set a time", scroll=True)
+    tap("At a set time")
+    tap("pm" if hour >= 12 else "am")  # First, as the keyboard may cover it later
+    fill("Hour", hour % 12 or 12)
+    fill("Minute", f"{minute:02}")
+    picture("time")
+    tap("Save")
+
+
+def set_time_soon(seconds):
+    """Returns the moment, a whole minute at least this many seconds from now."""
+    moment = math.ceil((device_time() + seconds) / 60) * 60
+    set_time(local(moment)[-5:])
+    return moment
+
+
+def wait_for_reminder(title, moment, within=10):
+    """Waits for the reminder due at this moment, and checks that it isn't early or late."""
+    while device_time() < moment + 60:
+        if now := notification("reminders"):
+            created = re.search(r"mCreationTimeMs=(\d+)", now[4])
+            late = (int(created[1]) / 1000 if created else device_time()) - moment
+            check(f"The reminder arrives on time: {title}", now[0] == title and -.1 < late < within, f"{now[:2]}, {late:.1f} s late")
+            return now
+        time.sleep(1)
+    check(f"The reminder arrives: {title}", False, f"It is {local()}")
+    return None
+
+
+def open_from_shade(title):
+    sh("cmd statusbar expand-notifications")
+    time.sleep(2)
+    picture("shade")
+    tap(title, seconds=20)
+    time.sleep(3)
+    picture("opened-by-reminder")
+    seen = shown()
+    check("The reminder opens Today", "Start workout" in seen and "Evening nudge" not in seen, seen[:8])
+    check("Opening it takes the notification away", notification("reminders") is None)
+
+
+def reminders():
+    fresh()
+    add("Plank", Minutes=0, Seconds=20)
+    check("Without a set time there is no alarm", not alarms(), alarms())
+    moment = set_time_soon(90)
+    place = wait_for("Allow", seconds=20)
+    picture("asks-for-notifications")
+    touch(place)
+    wait_for("Change time", scroll=True)
+    print("ALARM", sh("dumpsys alarm | grep -B1 -A6 RemindersReceiver | head -40"))
+    check_alarm("One exact alarm at the set time", local(moment))
+
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    sh(f"am kill {APP}")
+    time.sleep(1)
+    check("The app isn't running", not sh(f"pidof {APP}"), sh(f"pidof {APP}"))
+    lock()
+    check("Locked, and in Doze", is_locked() and sh("dumpsys deviceidle get deep") == "IDLE", sh("dumpsys deviceidle get deep"))
+    before = device_time()
+    check("It hasn't come yet", notification("reminders") is None and before < moment, f"{moment - before:.0f} s to go")
+    shown_now = wait_for_reminder(WORKOUT, moment)
+    print("still in Doze:", sh("dumpsys deviceidle get deep"), awake())
+    if shown_now:
+        print("RECORD", shown_now[4][:5000])
+    print("AUDIO", "\n".join(re.findall(r".*USAGE_NOTIFICATION\b.*", sh("dumpsys audio")))[-2500:])
+    sh("input keyevent KEYCODE_WAKEUP")
+    time.sleep(2)
+    check("The lock screen is what shows", lock_screen_is_up())
+    picture("reminder-on-lock-screen")
+    unlock()
+    open_from_shade(WORKOUT)
+
+    print("From another screen of the open app")
+    moment = set_time_soon(90)
+    check_alarm("Changing the time moves the alarm", local(moment))
+    tap("Settings")
+    tap("Time of the nudge*", scroll=True)
+    wait_for("Hour")
+    wait_for_reminder(WORKOUT, moment)
+    open_from_shade(WORKOUT)
+
+    print("App update")
+    set_time("23:58")
+    wanted = local()[:10] + " 23:58"
+    check_alarm("Set for tonight", wanted)
+    print(adb("install", "-r", sys.argv[1]).decode())
+    check_alarm("The alarm is there after an update of the app, without opening it", wanted, seconds=30)
+    check("The app wasn't opened", APP not in sh("dumpsys activity activities | grep -i resumed"))
+    check("The update doesn't show an old reminder again", notification("reminders") is None)
+    print("EXACT", sh(f"cmd appops get {APP} SCHEDULE_EXACT_ALARM"), re.findall(r".*EXACT_ALARM.*", sh(f"dumpsys package {APP}")))
+
+
+BLOCKED = "Your phone is holding reminders back"
+
+
+def reminders_refused():
+    fresh()
+    tap("Settings")
+    wait_for(BLOCKED, scroll=True)
+    check("Settings explains that notifications aren't allowed", True)
+    picture("blocked")
+    for time_ in "first", "second":
+        tap("Turn on notifications", scroll=True)
+        wait_for("Allow", seconds=20)
+        tap("Don*")
+        check(f"Still explained after the {time_} refusal", find(BLOCKED) or find("Turn on notifications"))
+    tap("Turn on notifications", scroll=True)
+    time.sleep(3)
+    picture("phone-settings")
+    seen = shown()
+    in_front = sh("dumpsys activity activities | grep -i ResumedActivity")
+    check("After two refusals the button opens the phone's settings", "com.android.settings" in in_front, f"{in_front} {seen}")
+
+    print("Allowed there")
+    tap("All Exerciser notifications")
+    time.sleep(2)
+    picture("phone-settings-on")
+    print(shown())
+    sh("input keyevent KEYCODE_BACK")
+    time.sleep(3)
+    check("Settings notices that they are allowed", not find(BLOCKED), shown())
+    picture("allowed")
+
+    print("Only the channel off")
+    print(sh(f"am start -W -a android.settings.CHANNEL_NOTIFICATION_SETTINGS --es android.provider.extra.APP_PACKAGE {APP}"
+             " --es android.provider.extra.CHANNEL_ID reminders"))
+    time.sleep(2)
+    print(shown())
+    tap("Show notifications")
+    picture("channel-off")
+    print("CHANNEL", re.findall(r".*mId='reminders'.*", sh("dumpsys notification"))[:1])
+    launch()
+    wait_for(BLOCKED, scroll=True)
+    check("Settings explains when only the channel is off", True)
+
+
+def set_clock(when):
+    """To 'YYYY-MM-DD HH:MM:SS' in the phone's time zone."""
+    seconds = sh(f"date -d '{when}' +%s")
+    sh(f"su 0 cmd alarm set-time {seconds}000")
+    print("clock:", sh("date"))
+    check(f"The clock is set to {when}", abs(device_time() - int(seconds)) < 10)
+
+
+def reboot():
+    boot = sh("cat /proc/sys/kernel/random/boot_id")
+    adb("reboot")
+    for _ in range(120):
+        time.sleep(2)
+        if sh("getprop sys.boot_completed") == "1" and sh("cat /proc/sys/kernel/random/boot_id") not in ("", boot):
+            break
+    else:
+        raise GaveUp("The phone never restarted")
+    print("restarted, it is", sh("date"), "up for", sh("cat /proc/uptime"))
+
+
+def reminders_restart():
+    fresh()
+    sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
+    add("Plank", Minutes=0, Seconds=20)
+    set_time("23:58")
+    wanted = local()[:10] + " 23:58"
+    check_alarm("Set for tonight", wanted)
+    reboot()
+    check_alarm("The alarm is there after a restart, without opening the app", wanted, seconds=120)
+    check("Nothing was due, so nothing is shown", notification("reminders") is None)
+
+    print("Due while the phone is off")
+    unlock()
+    launch()
+    wait_for("Start workout", seconds=120)
+    moment = set_time_soon(100)
+    check_alarm("Set for soon", local(moment))
+    time.sleep(max(0, moment - 8 - device_time()))
+    check("Not shown before the restart", notification("reminders") is None and device_time() < moment, f"{moment - device_time():.0f} s to go")
+    reboot()
+    end = time.time() + 120
+    while not (late := notification("reminders")) and time.time() < end:
+        time.sleep(1)
+    check("A reminder missed while the phone was off is shown after it starts", late and late[0] == WORKOUT,
+          f"{late and late[:2]}, {device_time() - moment:.0f} s late")
+    time.sleep(5)
+    picture("after-restart")
+    open_from_shade(WORKOUT)
+
+
+def today_title():
+    return next((text for text in shown() if text.endswith("day") and text[0] in "MTWFS"), None)
+
+
+def reminders_time_zone():
+    sh("su 0 cmd alarm set-timezone UTC")
+    set_clock("2027-01-15 08:00:00")  # A Friday
+    fresh()
+    sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
+    add("Plank", Minutes=0, Seconds=20)
+    set_time("20:00")
+    check_alarm("Set for 20:00 in UTC", "2027-01-15 20:00")
+    sh("su 0 cmd alarm set-timezone Asia/Tokyo")
+    time.sleep(3)
+    print("zone:", sh("date"))
+    check("The time zone changed", sh("date +%z") == "+0900", sh("date"))
+    check_alarm("The alarm moves to the same time in Tokyo", "2027-01-15 20:00", seconds=15)
+    set_clock("2027-01-15 19:59:40")
+    wait_for_reminder(WORKOUT, int(sh("date -d '2027-01-15 20:00:00' +%s")))
+
+    print("JavaScript's own time zone, at 01:00 on Saturday in Tokyo, which is still Friday in UTC")
+    set_clock("2027-01-16 01:00:00")
+    time.sleep(5)
+    picture("tokyo")
+    running = today_title()
+    check("The running app follows the time zone", running == "Saturday", running)
+    check("A reminder of yesterday is gone", notification("reminders") is None, (notification("reminders") or [])[:2])
+    sh("input keyevent KEYCODE_HOME")
+    sh(f"su 0 kill -9 $(pidof {APP})")
+    time.sleep(2)
+    launch()
+    time.sleep(5)
+    check("After a restart of the app too", today_title() == "Saturday", today_title())
+
+
+def log_by_hand(day):
+    """Logs a Plank on a day this month, such as 'Tuesday 19 January'."""
+    tap("Calendar")
+    tap(f"{day}*")
+    tap("Log by hand")
+    tap("Add exercise", scroll=True)
+    tap("Plank", seconds=90, scroll=True)
+    fill("Minutes", 1)
+    tap("Save")
+    wait_for("Plank, 1 minute")
+    tap("Save")
+    wait_for("Logged by hand")
+    picture(f"logged-{day}")
+    tap("Back")
+    tap("Today")
+
+
+def reminders_evening():
+    sh("su 0 cmd alarm set-timezone UTC")
+    set_clock("2027-01-20 10:00:00")  # A Wednesday
+    fresh()
+    sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
+    tap("Settings")
+    tap("Every day", scroll=True)
+    check("Without a Streak there is nothing to warn of", not alarms(), alarms())
+    log_by_hand("Tuesday 19 January")
+    check_alarm("The nudge is set for the evening", "2027-01-20 19:00")
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    sh(f"am kill {APP}")
+    set_clock("2027-01-20 18:59:30")
+    wait_for_reminder(NUDGE, int(sh("date -d '2027-01-20 19:00:00' +%s")))
+    picture("nudge")
+    launch()
+    wait_for("Nothing planned today")
+    check("Opening the app leaves it on show", notification("reminders") is not None)
+    log_by_hand("Wednesday 20 January")
+    check("Finishing an Exercise takes the nudge away", notification("reminders") is None)
+    check_alarm("The next one is tomorrow's", "2027-01-21 19:00")
+
+    print("With an Exercise finished before the evening")
+    set_clock("2027-01-21 10:00:00")
+    time.sleep(3)
+    log_by_hand("Thursday 21 January")
+    check_alarm("None is left for today", "2027-01-22 19:00")
+    sh("input keyevent KEYCODE_HOME")
+    set_clock("2027-01-21 18:59:40")
+    time.sleep(50)
+    check("No nudge comes", notification("reminders") is None and local() >= "2027-01-21 19:00", local())
+
+
+PARTS = {
+    "gps": [smoke, gps_run, gps_refused],
+    "reminders": [reminders, reminders_refused],
+    # The clock is the host's after a restart, so change it only after that
+    "clock": [reminders_restart, reminders_time_zone, reminders_evening],
+}
+main_button = None
 
 print(adb("install", sys.argv[1]).decode())
-sh("wm density 480")  # 360 by 800, a common size on which the list has to scroll
+sh("settings put global auto_time 0; settings put global auto_time_zone 0; wm density 480")  # 360 by 800, a common size
 time.sleep(3)
 width, height = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
-sh("logcat -b crash -c")
-sh(f"am start -W -n {APP}/.MainActivity")
-wait_for("Nothing planned today")
-picture("opened")
-check("The app opens", True)
-plan()
-drag()
-kill_and_rebuild()
-session()
-check("No crash", not crashes(), crashes())
-print("EXITS", "\n".join(re.findall(r"reason=.*", sh(f"dumpsys activity exit-info {APP}"))))
+print("It is", sh("date"))
+for scenario in PARTS[sys.argv[2]]:
+    print(f"\n==== {scenario.__name__} ====")
+    began = time.time()
+    sh("logcat -b crash -c")
+    try:
+        scenario()
+    except Exception as error:
+        traceback.print_exc(file=sys.stdout)
+        failures.append(f"{scenario.__name__} stopped: {error}")
+    check(f"No crash in {scenario.__name__}", not crashes(), crashes())
+    print(f"took {time.time() - began:.0f} s")
 if failures:
     sys.exit(f"FAILED: {failures}")
 print("ALL GOOD")
