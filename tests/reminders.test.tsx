@@ -322,24 +322,32 @@ describe('The phone', () => {
     expect(phone.reminded).toEqual([`2026-12-24 11:00:00 ${WORKOUT}`, `2026-12-25 10:00:00 ${WORKOUT}`]);
   });
 
-  test("isn't handed the same reminders again and again", async () => {
-    const { phone } = await open({ workoutDays: ['2026-12-23'], workouts: { '2026-12-24': '20:00' } });
-    expect(phone.timesRemindersReplaced()).toBe(1);
+  test('shows each reminder once, however often the app saves something around its time', async () => {
+    const { phone } = await open(
+      { workoutDays: ['2026-12-22'], workouts: { '2026-12-24': '18:30' } },
+      { now: '2026-12-24T18:25' },
+    );
     await openTab('Settings');
-    await choose('radio', 'Kilograms');
+    for (const unit of ['Kilograms', 'Pounds', 'Kilograms', 'Pounds']) {
+      await choose('radio', unit);
+      await passTime(phone, 120);
+    }
+    expect(phone.reminded).toEqual([`2026-12-24 18:30:00 ${WORKOUT}`]);
     await openTab('Today');
-    expect(phone.timesRemindersReplaced()).toBe(1);
-    await tap('Start workout');
-    await passTime(phone, 10);
-    const before = phone.timesRemindersReplaced();
-    for (let count = 0; count < 60; count++) await passTime(phone, 10);
-    expect(phone.timesRemindersReplaced()).toBe(before);
+    await tap('Start workout'); // At 18:33, and it is saved every ten seconds
+    await moveTo(phone, '2026-12-24T23:00');
+    expect(phone.reminded).toEqual([
+      `2026-12-24 18:30:00 ${WORKOUT}`,
+      `2026-12-24 19:33:00 ${NUDGE} 1 workout day. Finish one exercise today to keep it going.`,
+    ]);
   });
 
-  test('is told the days ahead anew after midnight', async () => {
-    const { phone } = await open({ workouts: { '2026-12-24': '10:00', '2027-03-24': '10:00' } }); // 90 days on
+  test('is told of days further ahead after midnight', async () => {
+    const { phone, app } = await open({ workouts: { '2026-12-25': '10:00', '2027-03-24': '10:00' } }); // 90 days on
     await moveTo(phone, '2026-12-25T00:00');
-    expect(phone.timesRemindersReplaced()).toBe(2);
+    await app.close();
+    phone.moveClockTo('2027-03-25T12:00');
+    expect(phone.reminded).toEqual([`2026-12-25 10:00:00 ${WORKOUT}`, `2027-03-24 10:00:00 ${WORKOUT}`]);
   });
 });
 
