@@ -33,5 +33,12 @@ export const realPhone: Phone = {
   vibration: { vibrate() {} },
   screen: { keepOn: () => () => {} },
   location: { requestAccess: async () => true, watch: () => () => {} },
-  whileLocked: { requestNotificationAccess: async () => true, start: () => ({ update() {}, stop() {} }) },
+  // `?blocked` in the address shows what Settings says when notifications are refused
+  notifications: {
+    requestAccess: async () => true,
+    isAllowed: () => !location.search.includes('blocked'),
+    async turnOn() {},
+  },
+  reminders: { replaceAll() {}, onOpen: () => () => {} },
+  whileLocked: { start: () => ({ update() {}, stop() {} }) },
 };

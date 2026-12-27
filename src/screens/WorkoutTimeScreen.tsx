@@ -1,21 +1,23 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import type { Screens } from '../App';
 import { Button } from '../look/Button';
-import { Choice, Choices, Field, FormScreen, Label, Missing } from '../look/Form';
+import { Choice, Choices, FormScreen, Label, Missing } from '../look/Form';
 import { tints } from '../look/theme';
+import { usePhone } from '../phone/PhoneContext';
 import { WEEKDAYS, weekdayOf } from '../plan/day';
 import { entryFor, timeFrom, type TimeEntry } from '../plan/timeOfDay';
 import { usePlan } from '../plan/usePlan';
-
-const HALVES = ['am', 'pm'] as const;
+import { useSettings } from '../settings/useSettings';
 import { DayOver } from './DayOver';
+import { TimeFields, WHAT_A_TIME_NEEDS } from './TimeFields';
 
 /** Gives a day's Workout a set time, or leaves it as Any Time. */
 export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<Screens, 'WorkoutTime'>) {
   const { workout, isOver, hasRepeating, setTime } = usePlan(route.params.day);
+  const { settings } = useSettings();
+  const { notifications } = usePhone();
   const [isSet, setIsSet] = useState(Boolean(workout?.time));
   const [entry, setEntry] = useState<TimeEntry>(
     workout?.time ? entryFor(workout.time) : { hour: '', minute: '', half: 'am' },
@@ -31,6 +33,8 @@ export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<
     }
     setTime(isSet ? time : null, days);
     navigation.goBack();
+    // Whoever sets a time sees why the app wants to notify them
+    if (isSet && settings.reminders.workout) void notifications.requestAccess();
   }
 
   if (isOver) return <DayOver onClose={navigation.goBack} />;
@@ -39,10 +43,6 @@ export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<
     weekday: `This and future ${WEEKDAYS[weekdayOf(route.params.day)]}s`,
     all: 'This and all future days',
   };
-  const fields = [
-    { name: 'Hour', part: 'hour' },
-    { name: 'Minute', part: 'minute' },
-  ] as const;
   return (
     <FormScreen
       title="Time"
@@ -50,9 +50,7 @@ export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<
       onCancel={navigation.goBack}
       footer={
         <>
-          {hasTriedToSave && isSet && time === null && (
-            <Missing items={['an hour from 1 to 12', 'minutes from 0 to 59']} />
-          )}
+          {hasTriedToSave && isSet && time === null && <Missing items={WHAT_A_TIME_NEEDS} />}
           <Button label="Save" kind="main" onPress={saveTime} />
         </>
       }
@@ -62,39 +60,7 @@ export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<
         <Choice role="radio" label="Any time" tint={tints.chest} isChosen={!isSet} onPress={() => setIsSet(false)} />
         <Choice role="radio" label="At a set time" tint={tints.chest} isChosen={isSet} onPress={() => setIsSet(true)} />
       </Choices>
-      {isSet && (
-        <>
-          <View style={styles.fields}>
-            {fields.map(({ name, part }) => (
-              <View key={part} style={styles.field}>
-                <Label>{name}</Label>
-                <Field
-                  accessibilityLabel={name}
-                  value={entry[part]}
-                  onChangeText={(text) => setEntry({ ...entry, [part]: text.replace(/\D/g, '') })}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  selectTextOnFocus
-                />
-              </View>
-            ))}
-          </View>
-          <View style={styles.halves}>
-            <Choices>
-              {HALVES.map((half) => (
-                <Choice
-                  key={half}
-                  role="radio"
-                  label={half}
-                  tint={tints.chest}
-                  isChosen={entry.half === half}
-                  onPress={() => setEntry({ ...entry, half })}
-                />
-              ))}
-            </Choices>
-          </View>
-        </>
-      )}
+      {isSet && <TimeFields entry={entry} onChange={setEntry} />}
       {hasRepeating && (
         <>
           <Label>On which days</Label>
@@ -115,9 +81,3 @@ export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<
     </FormScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  fields: { flexDirection: 'row', gap: 12 },
-  field: { flex: 1 },
-  halves: { marginTop: 18 },
-});

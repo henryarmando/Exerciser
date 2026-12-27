@@ -93,6 +93,14 @@ The number of **Workout Days** in the current unbroken run. **Rest Days** do not
 **Streak Rule**:
 How often the user must have a **Workout Day** to keep a **Streak**: every day, or every other day, meaning never two days in a row without one.
 
+**Reminder**:
+A notification that comes by itself, at the set time of a **Workout** or as the **Evening nudge**.
+_Avoid_: Alarm, alert
+
+**Evening nudge**:
+The **Reminder** that comes on the evening of a day that would break the **Streak**, unless the day becomes a **Workout Day** first.
+_Avoid_: Streak warning
+
 ### Progress
 
 **Goal**:

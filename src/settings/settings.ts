@@ -1,3 +1,4 @@
+import type { TimeOfDay } from '../plan/timeOfDay';
 import type { StreakRuleChange } from '../streak/streak';
 
 export interface Settings {
@@ -9,6 +10,15 @@ export interface Settings {
   automaticRests: boolean;
   /** Every choice of Streak Rule, because each day is judged by the one in force on it. */
   streakRules: StreakRuleChange[];
+  reminders: ReminderSettings;
+}
+
+export interface ReminderSettings {
+  /** At the set time of a Workout. */
+  workout: boolean;
+  /** In the evening of a day that would break the Streak. */
+  evening: boolean;
+  eveningTime: TimeOfDay;
 }
 
 /** What amounts are shown and typed in. What is stored never depends on it. */

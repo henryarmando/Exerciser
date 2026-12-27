@@ -35,6 +35,10 @@ export function streakOn(today: Day, history: StreakHistory): number {
   return count;
 }
 
+/** The Streak that will be lost at the end of this day unless it becomes a Workout Day, or 0 if none will. */
+export const streakAtRiskOn = (day: Day, history: StreakHistory) =>
+  keepsStreak(day, history) ? 0 : streakOn(day, history);
+
 /**
  * Whether the Streak survives the end of this day: it is a Workout Day or a Rest Day. Each day
  * is judged by the rule in force on it, so a later change of rule never breaks what was earned.

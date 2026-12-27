@@ -10,6 +10,9 @@ const KEY = 'exerciser';
 
 const { PERMISSIONS, RESULTS } = PermissionsAndroid;
 
+/** Older versions show notifications without asking. */
+const asksAboutNotifications = Number(Platform.Version) >= 33;
+
 const wakes = new Map<number, () => void>();
 let lastWakeId = 0;
 LockedPhone.addListener('onWake', ({ id }) => {
@@ -72,11 +75,29 @@ export const realPhone: Phone = {
       };
     },
   },
-  whileLocked: {
-    async requestNotificationAccess() {
-      if (Number(Platform.Version) < 33) return true; // Older versions don't ask
+  notifications: {
+    async requestAccess() {
+      if (!asksAboutNotifications) return true;
       return (await PermissionsAndroid.request(PERMISSIONS.POST_NOTIFICATIONS)) === RESULTS.GRANTED;
     },
+    isAllowed: () => LockedPhone.canShowReminders(),
+    async turnOn() {
+      if (asksAboutNotifications && !(await PermissionsAndroid.check(PERMISSIONS.POST_NOTIFICATIONS))) {
+        const wasRefusedOnce = LockedPhone.wereNotificationsRefusedOnce();
+        const answer = await PermissionsAndroid.request(PERMISSIONS.POST_NOTIFICATIONS);
+        if (wasRefusedOnce || answer !== RESULTS.NEVER_ASK_AGAIN) return; // The question was shown
+      }
+      LockedPhone.openNotificationSettings();
+    },
+  },
+  reminders: {
+    replaceAll: (reminders) => LockedPhone.replaceReminders(JSON.stringify(reminders)),
+    onOpen(listener) {
+      const taps = LockedPhone.addListener('onReminderOpened', listener);
+      return () => taps.remove();
+    },
+  },
+  whileLocked: {
     start({ usesLocation, ...notification }) {
       LockedPhone.startRunningLocked(...forNative(notification), usesLocation);
       return {
