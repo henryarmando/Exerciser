@@ -63,11 +63,14 @@ interface Place extends Position {
  * signal is bridged with a straight line.
  */
 export class DistanceMeter {
-  /** In metres. It follows every reading, and never goes down. */
-  metres: number;
+  /** In metres. Between two calls of `startAt` it follows every reading, and never goes down. */
+  metres = 0;
 
+  /** Nothing counts up to this moment. What comes before it only says where the user is then. */
+  private startsAt = Infinity;
+  private hasStarted = false;
   /** The distance up to `from`. What came after it may still change. */
-  private settled: number;
+  private settled = 0;
   private from: Place | null = null;
   private here: Place | null = null;
   private isMoving = false;
@@ -82,10 +85,14 @@ export class DistanceMeter {
   private recent: Place[] = [];
   private rejected: Position[] = [];
 
-  /** Goes on from the metres covered before, if any. */
-  constructor(metres = 0) {
+  /**
+   * Counts only what comes after this moment, on top of the metres covered before. The way since the
+   * last known position is shared out by time, because the moment is hardly ever that of a reading.
+   */
+  startAt(moment: number, metres: number) {
+    this.startsAt = moment;
+    this.hasStarted = false;
     this.metres = metres;
-    this.settled = metres;
   }
 
   add(reading: LocationReading) {
@@ -95,12 +102,12 @@ export class DistanceMeter {
     // A phone never has perfect accuracy, and dividing by it must stay safe.
     const position: Position = { ...reading, accuracy: Math.max(accuracy, 1), time };
 
+    if (!this.hasStarted && time > this.startsAt) this.start(position);
     if (!this.here) return this.startFrom(position);
     const seconds = (time - this.here.time) / 1000;
     if (seconds <= 0) return;
 
-    const jump = metresBetween(this.here, position) - this.here.accuracy - position.accuracy;
-    if (jump > FASTEST * seconds) return this.reject(position);
+    if (isImpossible(this.here, position)) return this.reject(position);
     this.rejected = [];
 
     if (seconds > SIGNAL_LOST) this.beginBridge();
@@ -115,7 +122,7 @@ export class DistanceMeter {
     if (this.isBridging) this.bridge(position.accuracy);
     else this.follow(position.accuracy);
     this.here.counted = this.settled + (this.isMoving ? this.step() : 0);
-    this.metres = Math.max(this.metres, this.here.counted);
+    if (this.hasStarted) this.metres = Math.max(this.metres, this.here.counted);
   }
 
   /** Stops here. Where the next reading is doesn't matter: the way there isn't counted. */
@@ -125,9 +132,26 @@ export class DistanceMeter {
     this.rejected = [];
   }
 
+  /** Whether it is known where the user was at the start, so that nothing from there on is missed. */
+  knowsStart() {
+    return this.here !== null && (this.hasStarted || this.startsAt - this.here.time <= SIGNAL_LOST * 1000);
+  }
+
   /** Whether distance is being measured properly right now. */
   hasSignal(now: Date) {
     return this.here !== null && now.getTime() - this.here.time <= SIGNAL_LOST * 1000;
+  }
+
+  /** Begins to count, now that there is a first reading after the start. */
+  private start(next: Position) {
+    const before = this.knowsStart() ? this.here : null;
+    this.hasStarted = true;
+    this.settled = this.metres;
+    this.here = null;
+    if (!before) return;
+    const share = Math.max(0, (this.startsAt - before.time) / (next.time - before.time));
+    const place = share < 1 && !isImpossible(before, next) ? between(before, next, share) : before;
+    this.goOnFrom({ ...place, time: this.startsAt, bySpeed: 0, counted: this.settled });
   }
 
   /** The way since the phone last reported speed, if it was silent for a moment while the user went on. */
@@ -187,7 +211,9 @@ export class DistanceMeter {
   private setOff() {
     if (this.doubtsSpeed) return;
     const { time } = this.here!;
-    this.from = this.recent.find((past) => past.time >= Math.max(this.stoppedAt, time - SPEED_MEMORY * 1000))!;
+    const since = Math.max(this.stoppedAt, time - SPEED_MEMORY * 1000);
+    // At or before that, because readings can be further apart
+    this.from = this.recent.findLast((past) => past.time <= since) ?? this.recent[0];
   }
 
   /** The metres since `from`. */
@@ -220,10 +246,7 @@ export class DistanceMeter {
 
   private reject(position: Position) {
     const previous = this.rejected.at(-1);
-    const agrees =
-      previous !== undefined &&
-      metresBetween(previous, position) - previous.accuracy - position.accuracy <=
-        (FASTEST * (position.time - previous.time)) / 1000;
+    const agrees = previous !== undefined && !isImpossible(previous, position);
     this.rejected = agrees ? [...this.rejected, position] : [position];
     if (this.rejected.length >= AGREEING) {
       this.breakOff();
@@ -263,6 +286,17 @@ function smooth(from: Position, to: Position, seconds: number): Position {
     time: to.time,
   };
 }
+
+/** This share of the way from one to the other. */
+const between = (from: Position, to: Position, share: number): Position => ({
+  ...from,
+  latitude: from.latitude + share * (to.latitude - from.latitude),
+  longitude: from.longitude + share * (to.longitude - from.longitude),
+});
+
+/** Whether nobody could have got there in the time between. */
+const isImpossible = (from: Position, to: Position) =>
+  metresBetween(from, to) - from.accuracy - to.accuracy > (FASTEST * (to.time - from.time)) / 1000;
 
 const EARTH_RADIUS = 6_371_000;
 const radians = (degrees: number) => (degrees * Math.PI) / 180;

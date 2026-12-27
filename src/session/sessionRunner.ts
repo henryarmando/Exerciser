@@ -5,7 +5,7 @@ import { dayOf, type Day } from '../plan/day';
 import { startCountdown } from './countdown';
 import { startRunMeter, type Measured, type RunMeter, type Signal } from './runMeter';
 import {
-  addToRest, advance, begin, completeSet, correct, endEarly, finishAtTarget, interrupted, isInProgress, needsGps, partEndsAt,
+  addToRest, advance, begin, completeSet, correct, endEarly, finishAtTarget, interrupted, isInProgress, isRunNext, needsGps, partEndsAt,
   pause, ready, reorder, resume, runUnderWay, skip, withSession,
   type Change, type Correction, type Ended, type Session, type SessionInProgress, type SessionItem,
 } from './session';
@@ -45,7 +45,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
   let tappedAt = -Infinity;
   let allowScreenOff = () => {};
   let canMeasure = false;
-  /** Runs only while GPS is measuring a run, so location is never read at any other time. */
+  /** There only during a run and the part right before it, so location is never read at any other time. */
   let meter: RunMeter | null = null;
   const listeners = new Set<() => void>();
 
@@ -75,7 +75,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     saved.save({ sessions: withSession(saved.current().sessions, over), sessionInProgress: null });
 
   /** The same Session if nothing new was measured. */
-  function withMeasured(current: SessionInProgress, measured: Measured | undefined = meter?.measured()) {
+  function withMeasured(current: SessionInProgress, measured: Measured | null = meter?.measured() ?? null) {
     const { covered, hadPoorSignal } = current;
     if (!measured || (measured.covered === covered && measured.hadPoorSignal === hadPoorSignal)) return current;
     return { ...current, ...measured };
@@ -97,20 +97,20 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     const isSameSet =
       session?.part.kind === 'exercise' && changed.part.kind === 'exercise' &&
       session.part.item === changed.part.item && session.part.set === changed.part.set;
-    const wanted = runUnderWay(changed);
-    const run = canMeasure ? wanted : null;
-    let updated = changed;
-    if (meter && (!run || !isSameSet)) {
-      const measured = meter.stop();
-      meter = null;
-      if (isSameSet) updated = withMeasured(changed, measured);
-    }
-    if (run && !meter) {
-      meter = startRunMeter(phone, clock, updated, onReading);
+    const run = runUnderWay(changed);
+    const updated = isSameSet ? withMeasured(changed) : changed;
+    const isMeasuring = isSameSet && meter !== null;
+    if (canMeasure && (run || isRunNext(changed))) {
+      meter ??= startRunMeter(phone, clock, onReading);
       canMeasure = meter !== null;
+      if (!run) meter?.endRun();
+      else if (!isMeasuring) meter?.startRun(isSameSet ? now() : changed.partStartedAt, updated);
+    } else {
+      meter?.stop();
+      meter = null;
     }
     // Access was given at first, and later refused
-    const isPartlyMeasured = wanted && !meter && updated.covered > 0 && !updated.hadPoorSignal;
+    const isPartlyMeasured = run && !meter && updated.covered > 0 && !updated.hadPoorSignal;
     return isPartlyMeasured ? { ...updated, hadPoorSignal: true } : updated;
   }
 
@@ -162,7 +162,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
 
   /** Also how far a run is, for whoever looks at the locked phone. */
   function textFor(current: SessionInProgress) {
-    if (!meter) return progressOf(current);
+    if (!meter || !runUnderWay(current)) return progressOf(current);
     const { distanceSoFar } = amountsIn(saved.current().settings.units);
     return `${distanceSoFar(current.covered)} so far`;
   }
@@ -234,7 +234,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     now,
     /** How the run going on is being measured. This changes far more often than `current`. */
     run: (): { covered: number; signal: Signal } => ({
-      covered: meter?.measured().covered ?? session?.covered ?? 0,
+      covered: meter?.measured()?.covered ?? session?.covered ?? 0,
       signal: canMeasure ? (meter?.signal() ?? 'good') : 'none',
     }),
     /** One the app was closed on, paused. The user has yet to say what to do with it. */
