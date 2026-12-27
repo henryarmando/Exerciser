@@ -1071,7 +1071,7 @@ def backup_no_space():
     wait_for("Start workout")
     check("A backup of 6 MB can be restored", True, f"{len(read_file('large.json'))} characters")
     sh(f"rm {DOWNLOADS}/large.json")
-    for attempt in range(1, 5):
+    for attempt in range(1, 9):
         save_without_space(attempt)
     launch()
     tap("Settings")
@@ -1104,6 +1104,10 @@ def save_without_space(attempt):
             print("EVENTS", sh("logcat -d -b events | grep -E 'am_kill|am_proc_died|am_finish|am_destroy|wm_finish|wm_destroy|am_crash|am_low|wm_task|force_stop' | tail -40"))
             print("LOG", sh(f"logcat -d -v time | grep -iE '{APP}|{pid}|documentsui|lowmemory|storage|ENOSPC|No space' | tail -80"))
         check(f"No file remains, {attempt}", not files(), files())
+        if files():
+            print("LEFT", sh(f"ls -l {DOWNLOADS}; df -k /data"))
+            print("LOG", sh("logcat -d -v time | grep -iE 'MediaProvider|documentsui|ExternalStorage|DownloadStorage|SQLite|ENOSPC|No space|disk full' | tail -60"))
+            empty_downloads()
     finally:
         sh("rm -f /data/local/tmp/fill*")
 
