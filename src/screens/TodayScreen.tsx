@@ -2,7 +2,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { roughDuration } from '../amounts/amounts';
 import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
 import { useSavedData } from '../data/SavedDataContext';
@@ -12,20 +11,12 @@ import { TabScreen } from '../look/TabScreen';
 import { tints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import { useToday } from '../phone/PhoneContext';
-import { dayOf } from '../plan/day';
-import { estimateSeconds } from '../plan/estimate';
-import { timeInWords } from '../plan/timeOfDay';
+import { dateInWords, dayOf, WEEKDAYS } from '../plan/day';
 import { usePlan } from '../plan/usePlan';
-import type { Workout } from '../plan/workout';
+import { workoutSummary } from '../plan/workoutSummary';
 import { hasResults, type Session } from '../session/session';
 import { useSession } from '../session/SessionContext';
 import { WorkoutList } from './WorkoutList';
-
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
 
 export function TodayScreen() {
   const { navigate } = useNavigation<NativeStackNavigationProp<Screens>>();
@@ -69,7 +60,7 @@ export function TodayScreen() {
   return (
     <TabScreen
       title={WEEKDAYS[today.getDay()]}
-      subtitle={workout ? workoutSummary(workout) : `${today.getDate()} ${MONTHS[today.getMonth()]}`}
+      subtitle={workout ? workoutSummary(workout) : dateInWords(day)}
       footer={footer()}
     >
       {isPlanned ? (
@@ -85,11 +76,6 @@ export function TodayScreen() {
       {!data.welcomeDismissed && <Welcome />}
     </TabScreen>
   );
-}
-
-/** "Any time, about 33 minutes" */
-function workoutSummary({ time, items }: Workout) {
-  return `${time ? timeInWords(time) : 'Any time'}, ${roughDuration(estimateSeconds(items))}`;
 }
 
 function Welcome() {

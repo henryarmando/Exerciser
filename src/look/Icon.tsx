@@ -16,6 +16,8 @@ const drawings = {
     </>
   ),
   reports: <Path d="M5 19v-6M12 19V5M19 19v-9" />,
+  previous: <Path d="M14.5 6l-6 6 6 6" />,
+  next: <Path d="M9.5 6l6 6-6 6" />,
   settings: (
     <>
       <Path d="M4 8h9M17 8h3M4 16h3M11 16h9" />
