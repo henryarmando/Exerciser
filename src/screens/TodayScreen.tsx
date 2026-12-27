@@ -30,7 +30,9 @@ export function TodayScreen() {
   const { session, start } = useSession();
   const streak = useStreak(day);
   const isPlanned = workout !== undefined;
-  const done = data.sessions[day];
+  const stored = data.sessions[day];
+  // Nothing is lost by starting again after one in which nothing was done
+  const done = stored && hasResults(stored) ? stored : undefined;
 
   function doneInWords({ duration, endedEarly }: Session) {
     const time = amountInWords({ type: 'time', amount: duration });
@@ -48,16 +50,17 @@ export function TodayScreen() {
     if (session) {
       return <Button label="Return to workout" kind="main" onPress={() => navigate('Session', { day: session.day })} />;
     }
+    if (done) {
+      return (
+        <Words size={17} weight="semiBold" style={styles.done}>
+          {doneInWords(done)}
+        </Words>
+      );
+    }
     if (!isPlanned) {
       return <Button label="Add exercise" kind="main" onPress={() => navigate('ChooseExercise', { day })} />;
     }
-    // Nothing is lost by starting again after one in which nothing was done
-    if (!done || !hasResults(done)) return <Button label="Start workout" kind="main" onPress={startWorkout} />;
-    return (
-      <Words size={17} weight="semiBold" style={styles.done}>
-        {doneInWords(done)}
-      </Words>
-    );
+    return <Button label="Start workout" kind="main" onPress={startWorkout} />;
   }
 
   return (
@@ -73,8 +76,12 @@ export function TodayScreen() {
         <EmptyState
           icon="today"
           tint={tints.chest}
-          title="Nothing planned today"
-          message="Enjoy the rest, or add an exercise to start a workout for today."
+          title={done ? 'Done for today' : 'Nothing planned today'}
+          message={
+            done
+              ? 'Enjoy the rest. Open today in the calendar to see what you did.'
+              : 'Enjoy the rest, or add an exercise to start a workout for today.'
+          }
         />
       )}
       {!data.welcomeDismissed && <Welcome />}

@@ -28,7 +28,7 @@ export interface SavedData {
   sessionInProgress: StoredSession | null;
 }
 
-const VERSION = 9;
+const VERSION = 10;
 
 /** Each step turns data of that version into the next one. */
 const upgrades: Record<number, (old: any) => object> = {
@@ -75,7 +75,14 @@ const upgrades: Record<number, (old: any) => object> = {
     const savedAt = session && (session.pausedAt ?? session.partStartedAt);
     return { ...old, version: 8, sessionInProgress: session && { ...session, savedAt } };
   },
-  8: (old) => {
+  8: (old) => ({
+    ...old,
+    version: 9,
+    sessions: Object.fromEntries(
+      Object.entries(old.sessions).map(([day, session]: [string, any]) => [day, { ...session, handLogged: false }]),
+    ),
+  }),
+  9: (old) => {
     const isCardio = (id: number) =>
       [...old.exercises, ...old.deletedExercises].find((exercise) => exercise.id === id)?.category === 'Cardio';
     // What is planned gets what a new item would. What was already begun or done stays as it was.
@@ -86,7 +93,7 @@ const upgrades: Record<number, (old: any) => object> = {
       Object.fromEntries(Object.entries(all).map(([day, each]) => [day, change(each)]));
     return {
       ...old,
-      version: 9,
+      version: 10,
       workouts: mapped(old.workouts, (workout) => ({
         ...workout,
         items: withGps(workout.items, (item) => item.target.type !== 'reps' && isCardio(item.exerciseId)),

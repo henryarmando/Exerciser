@@ -27,7 +27,7 @@ export const RUN = exercise(3, 3, { type: 'distance', amount: 1609.344 });
 /** What the app stored, with this planned for the 24th. */
 export const planned = (...items: object[]) =>
   JSON.stringify({
-    version: 9,
+    version: 10,
     welcomeDismissed: true,
     exercises: library,
     nextExerciseId: 5,

@@ -394,6 +394,19 @@ describe('Planning', () => {
     expect(screen.queryByRole('switch')).toBeNull();
   });
 
+  test('a planned GPS run logged by hand is not marked as measured', async () => {
+    const phone = fakePhone({ now: '2026-12-24T09:00', stored: planned(QUARTER_MILE) });
+    await openApp(phone);
+    await openTab('Calendar');
+    await tap('Thursday 24 December, today, planned');
+    await tap('Log by hand');
+    await tap('Save');
+    expect(done(phone).items).toEqual([
+      expect.objectContaining({ gps: false, result: { sets: [{ distance: 402.336 }], weight: null } }),
+    ]);
+    expect(phone.locationRequests).toBe(0);
+  });
+
   test('an update turns GPS on for Cardio already planned, and leaves what was begun or done alone', async () => {
     const without = ({ gps, ...item }: { gps?: boolean }) => item;
     const recorded = { ...without(BY_HAND), name: 'Run', category: 'Cardio', skipped: false, result: { sets: [], weight: null } };
@@ -402,8 +415,8 @@ describe('Planning', () => {
       now: '2026-12-24T09:00',
       stored: JSON.stringify({
         ...JSON.parse(planned(without(BY_HAND), rest(9, 60), without(PLANK), without(PUSH_UPS))),
-        version: 8,
-        sessions: { '2026-12-23': { day: '2026-12-23', startedAt: began, duration: 60, endedEarly: null, items: [recorded] } },
+        version: 9,
+        sessions: { '2026-12-23': { day: '2026-12-23', startedAt: began, duration: 60, endedEarly: null, handLogged: false, items: [recorded] } },
         sessionInProgress: {
           day: DAY, startedAt: began, items: [recorded], part: { kind: 'exercise', item: 0, set: 0, seconds: null },
           partStartedAt: began + 3000, pausedAt: null, pausedFor: 0, savedAt: began + 13_000,
@@ -418,7 +431,7 @@ describe('Planning', () => {
     await passTime(phone, 1);
     await tap('Complete exercise');
     const { version, workouts, sessions } = saved(phone);
-    expect(version).toBe(9);
+    expect(version).toBe(10);
     expect(workouts[DAY].items.map(({ gps }: { gps?: boolean }) => gps)).toEqual([true, undefined, false, false]);
     expect(sessions['2026-12-23'].items[0].gps).toBe(false);
     expect(sessions[DAY].items[0].result.sets).toEqual([{ distance: 1609.344 }]);

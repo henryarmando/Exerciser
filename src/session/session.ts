@@ -15,11 +15,14 @@ import type { ExerciseItem, RestItem } from '../plan/workout';
 export interface Session {
   /** The day it started, even if it ran past midnight. */
   day: Day;
-  startedAt: number;
+  /** Null for a Hand-Logged Session, because nobody noted it. */
+  startedAt: number | null;
   /** In seconds, without the time it was paused. */
   duration: number;
   /** Null if it was carried out to its last item, even if some were Skipped. */
   endedEarly: { reason: string | null } | null;
+  /** Entered afterwards instead of carried out with the app. Only then can it be edited as a whole, or deleted. */
+  handLogged: boolean;
   items: SessionItem[];
 }
 
@@ -47,7 +50,8 @@ export interface Result {
   mayBeOff?: true;
 }
 
-export interface SessionInProgress extends Omit<Session, 'duration' | 'endedEarly'> {
+export interface SessionInProgress extends Omit<Session, 'duration' | 'endedEarly' | 'handLogged'> {
+  startedAt: number;
   part: Part;
   partStartedAt: number;
   /** Null while it runs. */
@@ -355,7 +359,8 @@ function moveOn(session: SessionInProgress, items: SessionItem[], next: Part | n
 }
 
 function finished({ day, startedAt, pausedAt, pausedFor }: SessionInProgress, items: SessionItem[], at: number): Session {
-  return { day, startedAt, duration: ((pausedAt ?? at) - startedAt - pausedFor) / 1000, endedEarly: null, items };
+  const duration = ((pausedAt ?? at) - startedAt - pausedFor) / 1000;
+  return { day, startedAt, duration, endedEarly: null, handLogged: false, items };
 }
 
 /** Records the Set going on now, which ends at this moment. */
