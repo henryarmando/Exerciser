@@ -13,7 +13,6 @@ interface DayResultsProps {
 /** Every Exercise of a Session with its Result, each of which opens to be corrected. */
 export function DayResults({ session, onCorrect }: DayResultsProps) {
   const colors = useColors();
-  const resultInWords = useResultInWords();
   const reason = session.endedEarly?.reason;
   return (
     <>
@@ -28,31 +27,50 @@ export function DayResults({ session, onCorrect }: DayResultsProps) {
       {session.items.map(
         (item) =>
           item.kind === 'exercise' && (
-            <Pressable
+            <ResultRow
               key={item.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.name}, ${resultInWords(item)}`}
-              accessibilityHint="Opens it to correct what you did"
+              item={item}
+              hint="Opens it to correct what you did"
               onPress={() => onCorrect(item)}
-              style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
-            >
-              <View style={[styles.circle, { backgroundColor: categoryTints[item.category] }]}>
-                <Words size={20} weight="bold" color={ink} maxFontSizeMultiplier={1}>
-                  {symbolFor(item)}
-                </Words>
-              </View>
-              <View style={styles.words}>
-                <Words size={20} weight="bold">
-                  {item.name}
-                </Words>
-                <Words size={16} color={colors.quietText}>
-                  {resultInWords(item)}
-                </Words>
-              </View>
-            </Pressable>
+            />
           ),
       )}
     </>
+  );
+}
+
+interface ResultRowProps {
+  item: SessionExercise;
+  /** What pressing it does, for a screen reader. */
+  hint: string;
+  onPress(): void;
+}
+
+export function ResultRow({ item, hint, onPress }: ResultRowProps) {
+  const colors = useColors();
+  const words = useResultInWords()(item);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${item.name}, ${words}`}
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
+    >
+      <View style={[styles.circle, { backgroundColor: categoryTints[item.category] }]}>
+        <Words size={20} weight="bold" color={ink} maxFontSizeMultiplier={1}>
+          {symbolFor(item)}
+        </Words>
+      </View>
+      <View style={styles.words}>
+        <Words size={20} weight="bold">
+          {item.name}
+        </Words>
+        <Words size={16} color={colors.quietText}>
+          {words}
+        </Words>
+      </View>
+    </Pressable>
   );
 }
 

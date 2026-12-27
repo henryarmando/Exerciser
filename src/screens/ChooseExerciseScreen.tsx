@@ -10,12 +10,13 @@ import { usePlan } from '../plan/usePlan';
 import { DayOver } from './DayOver';
 import { ExerciseList } from './ExerciseList';
 
-/** The first step of adding an Exercise to a day's Workout. */
+/** The first step of adding an Exercise to a day's Workout, or to a Session being logged by hand. */
 export function ChooseExerciseScreen({ route, navigation }: NativeStackScreenProps<Screens, 'ChooseExercise'>) {
-  const { day } = route.params;
+  const { day, logAs } = route.params;
   const { exercises } = useExercises();
   const { isOver } = usePlan(day);
-  if (isOver) return <DayOver onClose={navigation.goBack} />;
+  const isLogging = logAs !== undefined;
+  if (isOver && !isLogging) return <DayOver onClose={navigation.goBack} />;
   return (
     <FormScreen
       title="Add"
@@ -28,13 +29,17 @@ export function ChooseExerciseScreen({ route, navigation }: NativeStackScreenPro
           icon="exercises"
           tint={tints.arms}
           title="No exercises yet"
-          message="Make one first, and then you can add it to your workout."
+          message="Make one first, and then you can add it here."
         />
       )}
       <ExerciseList
         exercises={exercises}
-        hint="Sets how much of it to do"
-        onPress={({ id }) => navigation.navigate('ExerciseItem', { day, exerciseId: id })}
+        hint={isLogging ? 'Enters how much of it you did' : 'Sets how much of it to do'}
+        onPress={({ id }) =>
+          isLogging
+            ? navigation.navigate('HandLogItem', { day, exerciseId: id, id: logAs })
+            : navigation.navigate('ExerciseItem', { day, exerciseId: id })
+        }
       />
     </FormScreen>
   );
