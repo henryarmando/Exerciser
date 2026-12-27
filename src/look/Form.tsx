@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { acceptedText, allowsDecimals, type Measure } from '../amounts/amounts';
 import { useAmounts } from '../amounts/useAmounts';
 import { Button } from './Button';
-import { TabScreen } from './TabScreen';
+import { OverTabsScreen } from './TabScreen';
 import { fonts, ink, useColors } from './theme';
 import { Words } from './Words';
 
@@ -23,19 +22,16 @@ interface FormScreenProps {
 /** A screen that opens over the tabs to fill something in. */
 export function FormScreen({ title, subtitle, onCancel, footer, children }: FormScreenProps) {
   const colors = useColors();
-  const { bottom } = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: colors.ground }]}>
-      <View style={[styles.fill, { paddingBottom: bottom + 14 }]}>
-        <TabScreen
-          title={title}
-          subtitle={subtitle}
-          action={onCancel && <Button label="Cancel" kind="header" onPress={onCancel} />}
-          footer={footer}
-        >
-          {children}
-        </TabScreen>
-      </View>
+      <OverTabsScreen
+        title={title}
+        subtitle={subtitle}
+        action={onCancel && <Button label="Cancel" kind="header" onPress={onCancel} />}
+        footer={footer}
+      >
+        {children}
+      </OverTabsScreen>
     </KeyboardAvoidingView>
   );
 }

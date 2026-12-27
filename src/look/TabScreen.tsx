@@ -98,6 +98,17 @@ export function TabScreen({ title, subtitle, action, footer, children }: TabScre
   );
 }
 
+/** The same for a screen that opens over the tabs, and so has nothing under it to keep it off the phone's edge. */
+export function OverTabsScreen(props: TabScreenProps) {
+  const colors = useColors();
+  const { bottom } = useSafeAreaInsets();
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.ground, paddingBottom: bottom + 14 }]}>
+      <TabScreen {...props} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingLeft: 26, paddingRight: 24 },
