@@ -16,6 +16,7 @@ export interface Phone {
   notifications: Notifications;
   reminders: Reminders;
   whileLocked: WhileLocked;
+  backupFiles: BackupFiles;
 }
 
 type Unsubscribe = () => void;
@@ -137,6 +138,20 @@ export interface Storage {
   /** The text is safely stored once this returns. */
   write(text: string): void;
 }
+
+/** One file at a time, in a place the user chooses on the phone's own screen for it. Needs no access. */
+export interface BackupFiles {
+  /** The user may change the name. An older file they choose is replaced. */
+  save(name: string, text: string): Promise<SavedFile>;
+  open(): Promise<OpenedFile>;
+  /** Whether the app was closed before the last file was saved, perhaps leaving an empty one. Says so only once. */
+  wasSaveCutOff(): boolean;
+}
+
+/** `saved` only if the whole file was seen to be there. `unsure` if it was written, but couldn't be read back. */
+export type SavedFile = 'saved' | 'cancelled' | 'noSpace' | 'failed' | 'unsure';
+
+export type OpenedFile = { state: 'opened'; text: string } | { state: 'cancelled' | 'tooLarge' | 'failed' };
 
 export interface Appearance {
   /** Returns the same object until something changes. */

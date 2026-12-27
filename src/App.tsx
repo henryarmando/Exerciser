@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { SavedDataProvider } from './data/SavedDataContext';
+import { SavedDataProvider, useRestoring } from './data/SavedDataContext';
 import { ReachedGoalsProvider } from './goals/ReachedGoalsContext';
 import { TabBar } from './look/TabBar';
 import type { GoalKey } from './goals/goal';
@@ -31,6 +31,8 @@ import { HandLogScreen } from './screens/HandLogScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
 import { ReorderScreen } from './screens/ReorderScreen';
 import { RestLengthScreen } from './screens/RestLengthScreen';
+import { RestoreBackupScreen } from './screens/RestoreBackupScreen';
+import { RestoredScreen } from './screens/RestoredScreen';
 import { RestScreen } from './screens/RestScreen';
 import { ResumeScreen } from './screens/ResumeScreen';
 import { SessionScreen } from './screens/SessionScreen';
@@ -68,6 +70,9 @@ export type Screens = {
   RestLength: undefined;
   /** When the evening nudge comes. */
   EveningTime: undefined;
+  RestoreBackup: undefined;
+  /** Says that a backup has been restored. */
+  Restored: undefined;
   /** Without a Goal, it sets a new one. */
   GoalForm: { exerciseId: number; goal?: Pick<GoalKey, 'every' | 'type'> };
   /** Logs or edits a Hand-Logged Session. `changed` is what a screen on top of it came back with. */
@@ -104,6 +109,7 @@ function Opened() {
   const { waiting } = useWaitingSession();
   const [decidedOn, setDecidedOn] = useState<Day | null>(null);
   const { reminders } = usePhone();
+  const { restored } = useRestoring();
   const navigation = useNavigationContainerRef<Screens>();
   useScheduledReminders();
   useEffect(
@@ -114,15 +120,13 @@ function Opened() {
     [reminders, navigation],
   );
   if (waiting) return <ResumeScreen session={waiting} onDecide={setDecidedOn} />;
+  const first: { name: keyof Screens; params?: object } | null =
+    decidedOn !== null ? { name: 'Session', params: { day: decidedOn } } : restored && { name: 'Restored' };
   return (
     <NavigationContainer
       ref={navigation}
       documentTitle={{ enabled: false }}
-      initialState={
-        decidedOn === null
-          ? undefined
-          : { routes: [{ name: 'Tabs' }, { name: 'Session', params: { day: decidedOn } }] }
-      }
+      initialState={first ? { routes: [{ name: 'Tabs' }, first] } : undefined}
     >
       <AllScreens />
     </NavigationContainer>
@@ -149,6 +153,8 @@ function AllScreens() {
       <Stack.Screen name="EndEarly" component={EndEarlyScreen} />
       <Stack.Screen name="RestLength" component={RestLengthScreen} />
       <Stack.Screen name="EveningTime" component={EveningTimeScreen} />
+      <Stack.Screen name="RestoreBackup" component={RestoreBackupScreen} />
+      <Stack.Screen name="Restored" component={RestoredScreen} />
       <Stack.Screen name="GoalForm" component={GoalFormScreen} />
       <Stack.Screen name="HandLog" component={HandLogScreen} />
       <Stack.Screen name="HandLogItem" component={HandLogItemScreen} />

@@ -41,4 +41,22 @@ export const realPhone: Phone = {
   },
   reminders: { replaceAll() {}, onOpen: () => () => {} },
   whileLocked: { start: () => ({ update() {}, stop() {} }) },
+  backupFiles: {
+    async save(name, text) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      link.download = name;
+      link.click();
+      return 'saved';
+    },
+    open: () =>
+      new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.oncancel = () => resolve({ state: 'cancelled' });
+        input.onchange = async () => resolve({ state: 'opened', text: await input.files![0].text() });
+        input.click();
+      }),
+    wasSaveCutOff: () => false,
+  },
 };

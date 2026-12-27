@@ -1,4 +1,4 @@
-import type { AppearanceSettings, LocationReading, LockedNotification, Phone, SoundName } from '../src/phone/Phone';
+import type { AppearanceSettings, LocationReading, LockedNotification, OpenedFile, Phone, SavedFile, SoundName } from '../src/phone/Phone';
 import { fakeReminders } from './fakeReminders';
 
 interface Options extends Partial<AppearanceSettings> {
@@ -11,6 +11,8 @@ interface Options extends Partial<AppearanceSettings> {
   allowsNotifications?: boolean;
   /** A phone that puts apps to sleep when locked, even one that is running while locked. */
   stopsLockedApps?: boolean;
+  /** The app was closed while the user was choosing where to save a file. */
+  saveWasCutOff?: boolean;
 }
 
 export interface FakePhone extends Phone {
@@ -52,6 +54,14 @@ export interface FakePhone extends Phone {
   notificationQuestions: number;
   /** How often the app opened the phone's settings for its notifications. */
   notificationSettingsOpened: number;
+  /** The files the app saved, by name, with what is in them. */
+  files: Record<string, string>;
+  /** What happens each time the app saves a file, until this changes. */
+  whenSaving(outcome: SavedFile): void;
+  /** What the user chooses when asked for a file: its text, or what goes wrong. */
+  whenOpening(chosen: string | Exclude<OpenedFile['state'], 'opened'>): void;
+  /** Storage is full from now on, or no longer. */
+  fillStorage(isFull: boolean): void;
 }
 
 /** A phone whose clock, location, storage and settings the test controls. */
@@ -63,6 +73,7 @@ export function fakePhone({
   allowsLocation = true,
   allowsNotifications = true,
   stopsLockedApps = false,
+  saveWasCutOff = false,
 }: Options = {}): FakePhone {
   let time = new Date(now).getTime();
   let steady = 5_000_000; // The phone had been on for a while
@@ -83,6 +94,10 @@ export function fakePhone({
   let notificationSettingsOpened = 0;
   const reminderTaps = listeners();
   const reminders = fakeReminders(() => time, () => notificationsAllowed);
+  const files: Record<string, string> = {};
+  let savingEnds: SavedFile = 'saved';
+  let opens: OpenedFile = { state: 'cancelled' };
+  let isStorageFull = false;
   let running: (LockedNotification & { usesLocation: boolean }) | null = null;
 
   const isAwake = () => !isLocked || (running !== null && !stopsLockedApps);
@@ -134,7 +149,10 @@ export function fakePhone({
     },
     storage: {
       read: () => stored,
-      write: (text) => void (stored = text),
+      write(text) {
+        if (isStorageFull) throw new Error('database or disk is full');
+        stored = text;
+      },
     },
     appearance: { current: () => settings, onChange: appearanceChanges.add },
     sound: {
@@ -179,6 +197,28 @@ export function fakePhone({
         };
       },
     },
+    backupFiles: {
+      async save(name, text) {
+        // One that can't be read back is there, but may not be whole
+        if (savingEnds === 'saved' || savingEnds === 'unsure') files[name] = text;
+        return savingEnds;
+      },
+      open: async () => opens,
+      wasSaveCutOff() {
+        const wasCutOff = saveWasCutOff;
+        saveWasCutOff = false;
+        return wasCutOff;
+      },
+    },
+    files,
+    whenSaving: (outcome) => void (savingEnds = outcome),
+    whenOpening(chosen) {
+      opens =
+        chosen === 'cancelled' || chosen === 'tooLarge' || chosen === 'failed'
+          ? { state: chosen }
+          : { state: 'opened', text: chosen };
+    },
+    fillStorage: (isFull) => void (isStorageFull = isFull),
 
     heard,
     get vibrations() {
