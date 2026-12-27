@@ -85,7 +85,7 @@ export function RepeatNow({ repeat }: { repeat: Repeat & { until: Day | null } }
       <Note>
         {`${repeatInWords(repeat)}${until ? `. Last day: ${dayInWords(until)} ${until.slice(0, 4)}` : ''}`}
       </Note>
-      <Note>To change or stop it, choose “This and future days”.</Note>
+      <Note>To change or stop it, choose "This and future days".</Note>
     </>
   );
 }

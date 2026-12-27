@@ -70,7 +70,7 @@ function Restore({ navigation }: NativeStackScreenProps<Screens, 'Restore'>) {
         <Words size={17} style={styles.line}>
           {reason === 'too-new'
             ? 'Data that only a newer version of Exerciser can open. Installing that keeps it.'
-            : 'Data that can’t be opened. A copy of it may still be of use to someone who can repair it.'}
+            : "Data that can't be opened. A copy of it may still be of use to someone who can repair it."}
         </Words>
       }
       saveFirst={

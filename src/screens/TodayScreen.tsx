@@ -33,6 +33,7 @@ export function TodayScreen() {
   const { session, start } = useSession();
   const streak = useStreak(day);
   const isPlanned = workout !== undefined;
+  const isFirstTime = [data.workouts, data.repeatingItems, data.sessions].every((all) => Object.keys(all).length === 0);
   const stored = data.sessions[day];
   // Nothing is lost by starting again after one in which nothing was done
   const done = stored && hasResults(stored) ? stored : undefined;
@@ -89,7 +90,9 @@ export function TodayScreen() {
           message={
             done
               ? 'Enjoy the rest. Open today in the calendar to see what you did.'
-              : 'Enjoy the rest, or add an exercise to start a workout for today.'
+              : isFirstTime
+                ? 'Add an exercise to plan your first workout. Then press "Start workout", and Exerciser guides you through it.'
+                : 'Enjoy the rest, or add an exercise to start a workout for today.'
           }
         />
       )}

@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { shortTotalTime, totalSetsInWords, totalTimeInWords } from '../amounts/amounts';
 import { PeriodGoals } from '../goals/PeriodGoals';
 import { useGoals } from '../goals/useGoals';
+import { Button } from '../look/Button';
 import { Bars } from '../look/charts/Bars';
 import { EmptyState } from '../look/EmptyState';
 import { Section } from '../look/Section';
@@ -65,7 +66,7 @@ export function ReportsScreen() {
               <PeriodGoals sessions={sessions} period={period} today={today} />
             </View>
           )}
-          <EndedEarly sessions={sessions} today={today} />
+          <EndedEarly key={`${period.kind} ${period.first} ended early`} sessions={sessions} today={today} />
           {workoutsDone(history) < ENOUGH && <JustStarted />}
         </>
       )}
@@ -187,13 +188,17 @@ function NothingDone({ period, today }: { period: Period; today: Day }) {
   );
 }
 
+/** A year can have many, so more than this only when asked for. */
+const LATEST = 5;
+
 function EndedEarly({ sessions, today }: { sessions: Session[]; today: Day }) {
   const colors = useColors();
+  const [isWhole, setWhole] = useState(false);
   const ended = sessions.filter(({ endedEarly }) => endedEarly !== null).reverse();
   if (ended.length === 0) return null;
   return (
     <Section title="Ended early">
-      {ended.map(({ day, endedEarly, items }) => {
+      {(isWhole ? ended : ended.slice(0, LATEST)).map(({ day, endedEarly, items }) => {
         const name = periodInWords({ kind: 'day', first: day, last: day }, today);
         const reason = endedEarly!.reason ?? 'No reason given';
         const done = `${items.filter(isFinished).length} of ${countExercises(items)} finished`;
@@ -209,6 +214,11 @@ function EndedEarly({ sessions, today }: { sessions: Session[]; today: Day }) {
           </View>
         );
       })}
+      {!isWhole && ended.length > LATEST && (
+        <View style={styles.more}>
+          <Button label={`Show all ${ended.length}`} onPress={() => setWhole(true)} />
+        </View>
+      )}
     </Section>
   );
 }
@@ -232,5 +242,6 @@ const styles = StyleSheet.create({
   nothing: { gap: 8, paddingTop: 20, paddingBottom: 40, paddingHorizontal: 12 },
   centered: { textAlign: 'center', lineHeight: 26 },
   ended: { marginTop: 14, marginLeft: 4, gap: 2 },
+  more: { marginTop: 18 },
   started: { marginBottom: 12, lineHeight: 23 },
 });

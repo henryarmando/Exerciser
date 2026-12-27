@@ -38,6 +38,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingTop: 12 },
-  tab: { width: 70, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  bar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8, paddingTop: 12 },
+  // Its corners leave the longest name inside the shape, or its ends couldn't be read in dark mode
+  tab: { flex: 1, maxWidth: 76, height: 58, borderRadius: 20, alignItems: 'center', justifyContent: 'center', gap: 3 },
 });

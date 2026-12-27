@@ -23,7 +23,7 @@ export function RestoreBackupScreen({ navigation }: NativeStackScreenProps<Scree
         footer={<Button label="Go back" kind="main" onPress={navigation.goBack} />}
       >
         <Words size={18} style={styles.message}>
-          You’re in the middle of a workout, and restoring replaces everything. Finish the workout or end it first.
+          You're in the middle of a workout, and restoring replaces everything. Finish the workout or end it first.
         </Words>
       </FormScreen>
     );

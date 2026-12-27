@@ -26,7 +26,7 @@ export function BackupSettings() {
         the app, a backup is the only way to get your workouts back.
       </Words>
       <Words size={15} color={colors.quietText} style={styles.note}>
-        Save one now and then, and keep it somewhere other than this phone. It holds everything you’ve planned and
+        Save one now and then, and keep it somewhere other than this phone. It holds everything you've planned and
         done, without a password.
       </Words>
       <View style={styles.buttons}>
@@ -34,7 +34,7 @@ export function BackupSettings() {
           label="Save a backup"
           make={(now) => backupOf(saved.current(), now)}
           before={
-            wasCutOff ? 'Your last backup wasn’t saved, because the app was closed too soon. Please save it again.' : null
+            wasCutOff ? "Your last backup wasn't saved, because the app was closed too soon. Please save it again." : null
           }
         />
         <Button label="Restore a backup" onPress={() => navigate('RestoreBackup')} />
@@ -44,6 +44,6 @@ export function BackupSettings() {
 }
 
 const styles = StyleSheet.create({
-  note: { marginLeft: 4, marginBottom: 8, lineHeight: 21 },
+  note: { marginTop: 6, marginLeft: 4, marginBottom: 4, lineHeight: 21 },
   buttons: { gap: 12, marginTop: 6 },
 });

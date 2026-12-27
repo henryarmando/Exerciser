@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,7 +15,7 @@ import { ordersFor } from '../plan/workout';
 import { reorderable, type SessionItem } from '../session/session';
 import { useSession } from '../session/SessionContext';
 import { useNowInWords } from '../session/useNowInWords';
-import { ExerciseContent, GapContent, keysOf, useRowHeights } from './WorkoutRows';
+import { ExerciseContent, GapContent, keysOf, useRowSizes } from './WorkoutRows';
 
 /** Changes the order of what is left of a Session, which goes on meanwhile. The plan stays as it is. */
 export function ReorderScreen({ navigation }: NativeStackScreenProps<Screens, 'Reorder'>) {
@@ -53,16 +53,16 @@ interface RemainingItemsProps {
 /** Only drawn again when the order changes, not every second. */
 const RemainingItems = memo(function RemainingItems({ items, onReorder }: RemainingItemsProps) {
   const { targetInWords } = useAmounts();
-  const heights = useRowHeights();
+  const sizes = useRowSizes();
 
-  const rows = keysOf(items).map((key, index, keys): Row => {
+  const rows = useMemo(() => keysOf(items).map((key, index, keys): Row => {
     const item = items.find(({ id }) => String(id) === key);
     if (item?.kind === 'exercise') {
       return {
         key,
         label: `${item.name}, ${targetInWords(item.target)}`,
         hint: 'Drag its handle to move it',
-        height: heights.exercise,
+        height: sizes.exercise(item.name),
         handle: 'plain',
         content: <ExerciseContent exercise={item} target={item.target} />,
       };
@@ -74,7 +74,7 @@ const RemainingItems = memo(function RemainingItems({ items, onReorder }: Remain
           key,
           label: `${restInWords(item.seconds)}, ${after}`,
           hint: 'Drag its handle to move it',
-          height: heights.gap,
+          height: sizes.gap(restInWords(item.seconds)),
           handle: 'quiet',
           content: <GapContent text={restInWords(item.seconds)} hasRest />,
         }
@@ -82,17 +82,17 @@ const RemainingItems = memo(function RemainingItems({ items, onReorder }: Remain
           key,
           label: `No rest ${after}`,
           hint: '',
-          height: heights.gap,
+          height: sizes.gap('No rest'),
           handle: 'none',
           content: <GapContent text="No rest" />,
         };
-  });
+  }), [items, sizes, targetInWords]);
 
   return (
     <View accessibilityLabel="Workout">
       <ReorderableList
         rows={rows}
-        ordersFor={(key) => ordersFor(items, Number(key)).map(keysOf)}
+        ordersFor={useCallback((key: string) => ordersFor(items, Number(key)).map(keysOf), [items])}
         onReorder={(key, place) => onReorder(ordersFor(items, Number(key))[place].map(({ id }) => id))}
       />
     </View>

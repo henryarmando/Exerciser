@@ -2,12 +2,13 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer, StackActions, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SavedDataProvider, useRestoring } from './data/SavedDataContext';
 import { ReachedGoalsProvider } from './goals/ReachedGoalsContext';
+import { Screen } from './look/Showing';
 import { TabBar } from './look/TabBar';
 import type { GoalKey } from './goals/goal';
 import type { Phone } from './phone/Phone';
@@ -133,10 +134,13 @@ function Opened() {
   );
 }
 
+const inScreen = ({ children }: { children: ReactNode }) => <Screen>{children}</Screen>;
+
 function AllScreens() {
   const { reducedMotion } = useAppearance();
   return (
     <Stack.Navigator
+      screenLayout={inScreen}
       screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_bottom' }}
     >
       <Stack.Screen name="Tabs" component={AllTabs} />
@@ -165,6 +169,7 @@ function AllScreens() {
 function AllTabs() {
   return (
     <Tabs.Navigator
+      screenLayout={inScreen}
       initialRouteName="Today"
       backBehavior="initialRoute"
       screenOptions={{ headerShown: false }}

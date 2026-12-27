@@ -179,7 +179,7 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
 }
 
 const styles = StyleSheet.create({
-  pair: { flexDirection: 'row', gap: 12 },
+  pair: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   half: { flex: 1 },
   gps: { marginTop: 14 },
   gpsNote: { marginLeft: 4, lineHeight: 21 },

@@ -19,10 +19,12 @@ interface ArcProps {
   left: number;
   /** How long until it is empty, or null while it stands still. */
   secondsLeft: number | null;
+  /** Smaller than 1 where there is less room. */
+  scale?: number;
 }
 
 /** A thick half circle that empties smoothly, or in steps with reduced motion. */
-export function Arc({ left, secondsLeft }: ArcProps) {
+export function Arc({ left, secondsLeft, scale = 1 }: ArcProps) {
   const { timer } = useColors();
   const { reducedMotion } = useAppearance();
   const shown = useSharedValue(left);
@@ -44,7 +46,7 @@ export function Arc({ left, secondsLeft }: ArcProps) {
 
   const line = { d: LINE, fill: 'none', strokeWidth: THICKNESS, strokeLinecap: 'round' } as const;
   return (
-    <Svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
+    <Svg width={WIDTH * scale} height={HEIGHT * scale} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
       <Path {...line} stroke={timer.track} />
       <AnimatedPath {...line} stroke={timer.arc} animatedProps={animatedProps} />
     </Svg>

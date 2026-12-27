@@ -7,7 +7,9 @@ import { useAmounts } from '../amounts/useAmounts';
 import { Button } from './Button';
 import { TabScreen } from './TabScreen';
 import { fonts, ink, useColors } from './theme';
-import { LARGEST_TEXT, Words } from './Words';
+import { largestScale, Words } from './Words';
+
+const FIELD_TEXT = 19;
 
 interface FormScreenProps {
   title: string;
@@ -50,8 +52,8 @@ export function Field({ style, ...props }: TextInputProps) {
   const colors = useColors();
   return (
     <TextInput
-      maxFontSizeMultiplier={LARGEST_TEXT}
-      style={[styles.field, { backgroundColor: colors.softGround, color: colors.text }, style]}
+      maxFontSizeMultiplier={largestScale(FIELD_TEXT)}
+      style={[styles.field, { backgroundColor: colors.softGround, borderColor: colors.handle, color: colors.text }, style]}
       {...props}
     />
   );
@@ -132,7 +134,7 @@ export function Choice({ role, label, tint, isChosen, onPress }: ChoiceProps) {
 export function Missing({ items }: { items: string[] }) {
   if (items.length === 0) return null;
   return (
-    <Words accessibilityRole="alert" size={17} weight="semiBold" style={styles.missing}>
+    <Words accessibilityRole="alert" accessibilityLiveRegion="polite" size={17} weight="semiBold" style={styles.missing}>
       To save, add {inWords(items)}.
     </Words>
   );
@@ -147,8 +149,8 @@ function inWords(items: string[]) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   label: { marginTop: 18, marginBottom: 8, marginLeft: 4 },
-  field: { minHeight: 56, borderRadius: 28, paddingHorizontal: 22, fontSize: 19, fontFamily: fonts.medium },
-  amounts: { flexDirection: 'row', gap: 12 },
+  field: { minHeight: 56, borderRadius: 28, borderWidth: 1.5, paddingHorizontal: 21, fontSize: FIELD_TEXT, fontFamily: fonts.medium },
+  amounts: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   amount: { flex: 1 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   choice: { minHeight: 48, borderRadius: 24, paddingHorizontal: 20, justifyContent: 'center' },

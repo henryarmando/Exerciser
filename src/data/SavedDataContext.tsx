@@ -1,5 +1,6 @@
-import { createContext, useContext, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
+import { useWhileShowing } from '../look/Showing';
 import type { Storage } from '../phone/Phone';
 import { usePhone } from '../phone/PhoneContext';
 import { UnreadableDataScreen } from '../screens/UnreadableDataScreen';
@@ -75,12 +76,13 @@ function createStore(storage: Storage, loaded: SavedData) {
   let data = loaded;
   let isClosed = false;
   const listeners = new Set<() => void>();
+  const textOf = createWriter();
   return {
     current: () => data,
     save(changes: Partial<Omit<SavedData, 'version'>>) {
       if (isClosed) return;
       const changed = { ...data, ...changes };
-      storage.write(JSON.stringify(changed));
+      storage.write(textOf(changed));
       data = changed;
       listeners.forEach((listener) => listener());
     },
@@ -93,6 +95,24 @@ function createStore(storage: Storage, loaded: SavedData) {
   };
 }
 
+/**
+ * Writes the data as JSON, but each of its parts only when it is another object than last time. A year
+ * of Sessions takes far longer to write than the few things that change during a Session.
+ */
+function createWriter() {
+  const written = new Map<string, { part: unknown; text: string }>();
+  return (data: SavedData) => {
+    const parts = Object.entries(data).flatMap(([key, part]) => {
+      if (part === undefined) return []; // As JSON has it
+      const last = written.get(key);
+      const text = last && last.part === part ? last.text : `${JSON.stringify(key)}:${JSON.stringify(part)}`;
+      written.set(key, { part, text });
+      return text;
+    });
+    return `{${parts.join(',')}}`;
+  };
+}
+
 export function useSavedDataStore(): SavedDataStore {
   const store = useContext(SavedDataContext);
   if (!store) throw new Error('Saved data must be used inside SavedDataProvider');
@@ -101,7 +121,7 @@ export function useSavedDataStore(): SavedDataStore {
 
 export function useSavedData() {
   const store = useSavedDataStore();
-  return { data: useSyncExternalStore(store.onChange, store.current), save: store.save };
+  return { data: useWhileShowing(store.onChange, store.current), save: store.save };
 }
 
 export function useRestoring(): Restoring {

@@ -166,7 +166,7 @@ export function HandLogScreen({ route, navigation }: NativeStackScreenProps<Scre
 
 function Question({ children }: { children: string }) {
   return (
-    <Words accessibilityRole="alert" size={17} weight="semiBold" style={styles.question}>
+    <Words accessibilityRole="alert" accessibilityLiveRegion="polite" size={17} weight="semiBold" style={styles.question}>
       {children}
     </Words>
   );

@@ -8,11 +8,11 @@ import type { SavedFile } from '../phone/Phone';
 
 const outcomes: Record<SavedFile | 'saving', string> = {
   saving: 'Saving…',
-  saved: '✓ Saved, and checked that it’s complete.',
+  saved: "✓ Saved, and checked that it's complete.",
   cancelled: 'Nothing was saved.',
-  noSpace: 'Not saved: there isn’t enough space there. Free some up, or choose another place.',
+  noSpace: "Not saved: there isn't enough space there. Free some up, or choose another place.",
   failed: 'Not saved: something went wrong there. Try again, or choose another place, such as Downloads.',
-  unsure: 'The file couldn’t be checked, so don’t rely on it. Save another one somewhere else, such as Downloads.',
+  unsure: "The file couldn't be checked, so don't rely on it. Save another one somewhere else, such as Downloads.",
 };
 
 interface SaveBackupProps {
