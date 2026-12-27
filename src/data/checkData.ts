@@ -174,7 +174,6 @@ function fitsTogether(data: SavedData) {
     ) &&
     lists.every(
       ({ items }) =>
-        areUnique(items) &&
         items.every((each) => isFree(data.nextItemId)(each.id) && (each.kind === 'rest' || isKnown(each))),
     ) &&
     goals.every(isKnown) &&

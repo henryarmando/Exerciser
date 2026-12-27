@@ -12,7 +12,8 @@ import { LARGEST_TEXT, Words } from './Words';
 interface FormScreenProps {
   title: string;
   subtitle: string;
-  onCancel(): void;
+  /** Left out where there is nothing to cancel. */
+  onCancel?(): void;
   footer?: ReactNode;
   children: ReactNode;
 }
@@ -27,7 +28,7 @@ export function FormScreen({ title, subtitle, onCancel, footer, children }: Form
         <TabScreen
           title={title}
           subtitle={subtitle}
-          action={<Button label="Cancel" kind="header" onPress={onCancel} />}
+          action={onCancel && <Button label="Cancel" kind="header" onPress={onCancel} />}
           footer={footer}
         >
           {children}

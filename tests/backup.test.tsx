@@ -76,7 +76,7 @@ async function liveALittle() {
   await type('Rest in seconds', '45');
   await tap('Save');
   await openTab('Exercises');
-  await tap('Add exercise');
+  await tap('New exercise');
   await type('Name', 'Ring dips');
   await choose('radio', 'Arms');
   await choose('checkbox', 'Reps');
@@ -90,12 +90,14 @@ async function liveALittle() {
   await tap('Save');
   await add('Plank', { Minutes: '1', Seconds: '0' });
   await tap('Set a time');
+  await choose('radio', 'At a set time');
   await type('Hour', '7');
-  await type('Minutes', '30');
+  await type('Minute', '30');
   await choose('radio', 'pm');
   await choose('radio', 'This and all future days');
   await tap('Save');
-  await setGoal('Ring dips', '10');
+  await setGoal('Ring dips', 'Week', '10');
+  await setGoal('Ring dips', 'Month', '30');
   await openTab('Today');
   for (const day of ['2026-12-23T10:00', '2026-12-24T10:00']) {
     await doRingDips(phone);
@@ -104,16 +106,16 @@ async function liveALittle() {
   return { phone, app };
 }
 
-async function setGoal(name: string, reps: string) {
+async function setGoal(name: string, every: 'Week' | 'Month', reps: string) {
   await openTab('Exercises');
   await tap(name);
   await tap('Goals and progress');
   await tap('Set a goal');
-  await choose('radio', 'Every week');
+  await choose('radio', every);
   await type('Number of reps', reps);
   await tap('Save');
-  await pressBack();
-  await pressBack();
+  await tap('Back');
+  await tap('Cancel');
 }
 
 async function doRingDips(phone: FakePhone) {
@@ -150,7 +152,8 @@ describe('Restoring on a new phone', () => {
     before.Settings = before.Settings.replace('✓ Saved, and checked that it’s complete. ', '');
     expect(await everythingShown()).toEqual(before);
     expect(saved(phone)).toEqual(saved(old));
-    expect(workoutToday()).toEqual(['Ring dips, 12 reps, 1 set, 7.5 kilograms']);
+    await openTab('Today');
+    expect(workout()).toEqual(['Ring dips, 12 reps, 1 set, 7.5 kilograms, repeats daily']);
   });
 
   test('sets the reminders again, by the clock of the new phone', async () => {
@@ -180,18 +183,18 @@ describe('Restoring on a new phone', () => {
 
   test('celebrates no goal again, but does celebrate the next one', async () => {
     const { phone: old, app } = await liveALittle();
-    await setGoal('Plank', '1').catch(() => {}); // Plank has no reps, so this only opens and leaves screens
-    await app.close();
-    const reopened = await openApp(old);
     const file = await backUp(old);
-    await reopened.close();
-    await restoreOnNewPhone(file);
+    await app.close();
+    const { phone } = await restoreOnNewPhone(file);
     await tap('Go to today');
-    expect(screen.queryByText(/Goal reached/i)).toBeNull();
+    expect(screen.queryByText(/goal reached/i)).toBeNull();
+    await tap('Start workout');
+    await passTime(phone, 20);
+    await tap('Complete exercise');
+    // The third of 12 this month reaches 30. This week's 10 were reached long ago
+    expect(screen.getAllByText(/goal reached/i)).toHaveLength(1);
   });
 });
-
-const workoutToday = () => workout();
 
 describe('Restoring over data', () => {
   const OLDER = backupWith(JSON.parse(planned(PLANK, rest(9, 30), PUSH_UPS)));
@@ -200,7 +203,7 @@ describe('Restoring over data', () => {
     const { phone, app } = await liveALittle();
     const before = phone.storage.read();
     await pick(phone, OLDER);
-    isDoing('Replace all?');
+    isDoing('Replace?');
     shows('Made on Sunday 20 December 2026 at 6:30 pm');
     shows('No workouts done yet');
     shows('4 exercises in the library');
@@ -220,7 +223,7 @@ describe('Restoring over data', () => {
     await pick(phone, OLDER);
     await tap('Replace everything');
     await tap('Go to today');
-    expect(workout()).toEqual(['Plank, 1 minute, 1 set', 'Rest for 30 seconds', 'Push-ups, 10 reps, 1 set']);
+    expect(workout()).toEqual(['Plank, 1 minute, 1 set', 'Rest for 30 seconds, after Plank', 'Push-ups, 10 reps, 1 set']);
     expect(Object.keys(saved(phone).sessions)).toEqual([]);
     // Later changes are made to the restored data
     await add('TRX rows', { 'Number of reps': '5' });
@@ -449,7 +452,7 @@ describe('A file that can’t be restored is explained, and changes nothing', ()
     expect(screen.queryByText(UNRELATED)).toBeNull();
     phone.whenOpening(GOOD);
     await tap('Choose a backup');
-    isDoing('Replace all?');
+    isDoing('Replace?');
   });
 });
 
@@ -475,7 +478,7 @@ describe('When the app’s own data can’t be opened', () => {
   test('a file that is no use leaves it as it was', async () => {
     const phone = fakePhone({ stored: 'broken' });
     await openApp(phone);
-    phone.whenOpening('unrelated');
+    phone.whenOpening('holiday photo');
     await tap('Restore a backup');
     await tap('Choose a backup');
     shows(UNCHANGED);

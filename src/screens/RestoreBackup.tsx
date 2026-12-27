@@ -25,16 +25,18 @@ interface RestoreBackupProps {
   onCancel(): void;
   /** What will be gone, in place of what the app has now. */
   here: ReactNode;
+  /** A way to keep that. */
+  saveFirst: ReactNode;
 }
 
 /** Lets the user choose a backup, shows what is in it, and asks before it replaces everything. */
-export function RestoreBackup({ onCancel, here }: RestoreBackupProps) {
+export function RestoreBackup({ onCancel, here, saveFirst }: RestoreBackupProps) {
   const { now, choose, replaceWith } = useRestoreBackup();
   if (now.state === 'ready') {
     const { backup } = now;
     return (
       <FormScreen
-        title="Replace all?"
+        title="Replace?"
         subtitle="This can’t be undone"
         onCancel={onCancel}
         footer={<Button label="Replace everything" kind="main" onPress={() => replaceWith(backup)} />}
@@ -56,6 +58,7 @@ export function RestoreBackup({ onCancel, here }: RestoreBackupProps) {
           )}
         </Holding>
         <Holding title="In the app now, and will be gone">{here}</Holding>
+        <View style={styles.saveFirst}>{saveFirst}</View>
       </FormScreen>
     );
   }
@@ -123,5 +126,6 @@ export const madeInWords = ({ madeOn, madeAt }: Backup) => `${dateInWords(madeOn
 const styles = StyleSheet.create({
   message: { lineHeight: 25, marginTop: 10, marginLeft: 4 },
   holding: { marginTop: 18, borderRadius: 30, padding: 22, gap: 6 },
+  saveFirst: { marginTop: 14 },
   line: { lineHeight: 24 },
 });

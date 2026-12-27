@@ -31,12 +31,8 @@ export function RestoreBackupScreen({ navigation }: NativeStackScreenProps<Scree
   return (
     <RestoreBackup
       onCancel={navigation.goBack}
-      here={
-        <>
-          <Contents data={saved.current()} />
-          <SaveBackup label="Save a backup of it first" make={(now) => backupOf(saved.current(), now)} />
-        </>
-      }
+      here={<Contents data={saved.current()} />}
+      saveFirst={<SaveBackup label="Save a backup of it first" make={(now) => backupOf(saved.current(), now)} />}
     />
   );
 }

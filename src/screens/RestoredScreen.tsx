@@ -21,7 +21,6 @@ export function RestoredScreen({ navigation }: NativeStackScreenProps<Screens, '
     <FormScreen
       title="All restored"
       subtitle="Your backup is back"
-      onCancel={navigation.goBack}
       footer={<Button label="Go to today" kind="main" onPress={navigation.goBack} />}
     >
       <Words size={18} style={styles.message}>

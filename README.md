@@ -21,6 +21,7 @@ npm run preview      # the app in a browser, for looking at screens
 
 - `src/phone` is the phone layer: the only code that touches phone features, behind the interface in `Phone.ts`.
 - `modules/locked-phone` is the phone layer's own Android code, for what must keep working with the screen locked, and for reminders. `scripts/make_sounds.py` makes its sounds.
+- `modules/backup-files` saves and opens a backup through Android's own file screens.
 - `src/reminders` works out every reminder of the next 90 days from the plan and the Streak. The phone only holds them, in `Reminders.kt`.
 - `src/session` is doing a Workout. `session.ts` is what a Session is and how it moves on, as plain data and functions. `sessionRunner.ts` carries it out on the phone. Timers are here too, and measuring a run with GPS: `distance.ts` turns readings into metres, and `runMeter.ts` listens for them only during a run and the part right before it, which gives GPS time to find the user.
 - `src/exercises` is the library of Exercises, and the ones it starts with.
@@ -28,7 +29,7 @@ npm run preview      # the app in a browser, for looking at screens
 - `src/amounts` turns stored amounts into words, and typed ones into stored amounts.
 - `src/streak` works out the Streak from history, under the Streak Rule in force on each day.
 - `src/settings` is what the user chose in Settings.
-- `src/data` is what the app keeps, and its version.
+- `src/data` is what the app keeps, and its version. `backup.ts` turns all of it into a file and back, and `checkData.ts` decides whether a file is safe to restore.
 - `src/screens` and `src/look` are the five tabs and the Modern look they share.
 - `tests` uses the whole app through the screen, on the fake phone in `fakePhone.ts`. Start from `app.test.tsx`.
 
