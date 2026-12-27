@@ -9,14 +9,21 @@ import { useExercises } from '../exercises/useExercises';
 import { Button } from '../look/Button';
 import { ReorderableList, type Row } from '../look/ReorderableList';
 import type { Day } from '../plan/day';
+import { everyLabels } from '../plan/repeat';
 import { usePlan } from '../plan/usePlan';
 import { ordersFor, outlineOf } from '../plan/workout';
 import { ExerciseContent, GapContent, keysOf, useRowHeights } from './WorkoutRows';
 
+interface WorkoutListProps {
+  day: Day;
+  /** Called just before the order or the Rests change here, without a form of their own. */
+  onArrange(): void;
+}
+
 /** A day's Workout, with everything needed to change it. */
-export function WorkoutList({ day }: { day: Day }) {
+export function WorkoutList({ day, onArrange }: WorkoutListProps) {
   const { navigate } = useNavigation<NativeStackNavigationProp<Screens>>();
-  const { workout, addRestAfter, reorder } = usePlan(day);
+  const { workout, repeatOf, addRestAfter, reorder } = usePlan(day);
   const { find } = useExercises();
   const { targetInWords } = useAmounts();
   const heights = useRowHeights();
@@ -27,13 +34,15 @@ export function WorkoutList({ day }: { day: Day }) {
   const keys = keysOf(items);
   exercises.forEach((item, index) => {
     const exercise = find(item.exerciseId);
+    const repeat = repeatOf(item.id);
+    const repeats = repeat && everyLabels[repeat.every];
     rows.push({
       key: keys[index * 2],
-      label: `${exercise.name}, ${targetInWords(item.target)}`,
+      label: `${exercise.name}, ${targetInWords(item.target)}${repeats ? `, repeats ${repeats.toLowerCase()}` : ''}`,
       hint: 'Opens it to change or remove',
       height: heights.exercise,
       handle: 'plain',
-      content: <ExerciseContent exercise={exercise} target={item.target} />,
+      content: <ExerciseContent exercise={exercise} target={item.target} repeats={repeats} />,
       onPress: () => navigate('ExerciseItem', { day, itemId: item.id }),
     });
     if (index === gaps.length) return;
@@ -54,7 +63,10 @@ export function WorkoutList({ day }: { day: Day }) {
             hint: '',
             handle: 'none',
             content: <GapContent text="+ Add rest" />,
-            onPress: () => addRestAfter(item.id),
+            onPress: () => {
+              onArrange();
+              addRestAfter(item.id);
+            },
           }),
     });
   });
@@ -64,7 +76,10 @@ export function WorkoutList({ day }: { day: Day }) {
       <ReorderableList
         rows={rows}
         ordersFor={(key) => ordersFor(items, Number(key)).map(keysOf)}
-        onReorder={(key, place) => reorder(ordersFor(items, Number(key))[place])}
+        onReorder={(key, place) => {
+          onArrange();
+          reorder(ordersFor(items, Number(key))[place]);
+        }}
       />
       <View style={styles.buttons}>
         <Button label="Add exercise" onPress={() => navigate('ChooseExercise', { day })} />

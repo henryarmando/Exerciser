@@ -6,6 +6,7 @@ import type { Screens } from '../App';
 import { Button } from '../look/Button';
 import { Choice, Choices, Field, FormScreen, Label, Missing } from '../look/Form';
 import { tints } from '../look/theme';
+import { WEEKDAYS, weekdayOf } from '../plan/day';
 import { entryFor, timeFrom, type TimeEntry } from '../plan/timeOfDay';
 import { usePlan } from '../plan/usePlan';
 
@@ -14,11 +15,12 @@ import { DayOver } from './DayOver';
 
 /** Gives a day's Workout a set time, or leaves it as Any Time. */
 export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<Screens, 'WorkoutTime'>) {
-  const { workout, isOver, setTime } = usePlan(route.params.day);
+  const { workout, isOver, hasRepeating, setTime } = usePlan(route.params.day);
   const [isSet, setIsSet] = useState(Boolean(workout?.time));
   const [entry, setEntry] = useState<TimeEntry>(
     workout?.time ? entryFor(workout.time) : { hour: '', minute: '', half: 'am' },
   );
+  const [days, setDays] = useState<'this' | 'weekday' | 'all'>('this');
   const [hasTriedToSave, setHasTriedToSave] = useState(false);
   const time = timeFrom(entry);
 
@@ -27,11 +29,16 @@ export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<
       setHasTriedToSave(true);
       return;
     }
-    setTime(isSet ? time : null);
+    setTime(isSet ? time : null, days);
     navigation.goBack();
   }
 
   if (isOver) return <DayOver onClose={navigation.goBack} />;
+  const dayLabels = {
+    this: 'Just this day',
+    weekday: `This and future ${WEEKDAYS[weekdayOf(route.params.day)]}s`,
+    all: 'This and all future days',
+  };
   const fields = [
     { name: 'Hour', part: 'hour' },
     { name: 'Minute', part: 'minute' },
@@ -86,6 +93,23 @@ export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<
               ))}
             </Choices>
           </View>
+        </>
+      )}
+      {hasRepeating && (
+        <>
+          <Label>On which days</Label>
+          <Choices>
+            {(['this', 'weekday', 'all'] as const).map((each) => (
+              <Choice
+                key={each}
+                role="radio"
+                label={dayLabels[each]}
+                tint={tints.legs}
+                isChosen={each === days}
+                onPress={() => setDays(each)}
+              />
+            ))}
+          </Choices>
         </>
       )}
     </FormScreen>

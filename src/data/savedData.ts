@@ -1,6 +1,8 @@
 import type { Exercise } from '../exercises/exercise';
 import { starterExercises } from '../exercises/starterExercises';
 import type { Day } from '../plan/day';
+import type { UsualTime } from '../plan/plan';
+import type { RepeatingItem } from '../plan/repeat';
 import type { Workout } from '../plan/workout';
 import type { Session, StoredSession } from '../session/session';
 import type { Settings } from '../settings/settings';
@@ -18,8 +20,11 @@ export interface SavedData {
   nextExerciseId: number;
   /** No longer in the library, but past plans still refer to them. */
   deletedExercises: Exercise[];
-  /** The plan. What was actually done is stored apart from it. */
+  /** The plan of days with items of their own, or changed by hand. What was actually done is stored apart from it. */
   workouts: Record<Day, Workout>;
+  /** What is planned for all other days. See `Plan`. */
+  repeatingItems: RepeatingItem[];
+  usualTimes: UsualTime[];
   nextItemId: number;
   settings: Settings;
   /** What was done, by the day it was started. A day has at most one Session. */
@@ -28,7 +33,7 @@ export interface SavedData {
   sessionInProgress: StoredSession | null;
 }
 
-const VERSION = 8;
+const VERSION = 10;
 
 /** Each step turns data of that version into the next one. */
 const upgrades: Record<number, (old: any) => object> = {
@@ -75,6 +80,8 @@ const upgrades: Record<number, (old: any) => object> = {
     const savedAt = session && (session.pausedAt ?? session.partStartedAt);
     return { ...old, version: 8, sessionInProgress: session && { ...session, savedAt } };
   },
+  8: (old) => ({ ...old, version: 9 }), // Kept for GPS runs (#10)
+  9: (old) => ({ ...old, version: 10, repeatingItems: [], usualTimes: [] }),
 };
 
 /** What the first version of the app started with. The upgrades add the rest. */

@@ -1,73 +1,105 @@
 import { useSavedData } from '../data/SavedDataContext';
-import type { SavedData } from '../data/savedData';
 import { usePhone, useToday } from '../phone/PhoneContext';
 import { dayOf, type Day } from './day';
+import {
+  arrangeFutureDays,
+  changeRepeating,
+  changeRest,
+  isRepeatingRest,
+  listOn,
+  removeRepeating,
+  setUsualTime,
+  startRepeating,
+  stopRepeating,
+  withWorkout,
+  workoutOn,
+  type Plan,
+} from './plan';
+import { partOn, type Every, type PlannedExercise } from './repeat';
 import type { TimeOfDay } from './timeOfDay';
-import { tidy, type ExerciseItem, type RestItem, type Workout, type WorkoutItem } from './workout';
+import { tidy, type ExerciseItem, type RestItem, type WorkoutItem } from './workout';
 
-export type PlannedExercise = Omit<ExerciseItem, 'id' | 'kind'>;
+export { workoutOn } from './plan';
 
-/** The one way to look up what is planned for a day. Undefined if nothing is. */
-export const workoutOn = ({ workouts }: Pick<SavedData, 'workouts'>, day: Day): Workout | undefined => workouts[day];
+/** Which days a change is for: just this one, or also those after it. */
+export type Days = 'this' | 'future';
+
+/** How an item is asked to Repeat, or null not to. */
+export type WantedRepeat = { every: Every; until: Day | null } | null;
 
 /** What is planned for one day, and the ways to change it. The plan of a day that is over never changes. */
 export function usePlan(day: Day) {
   const { data, save } = useSavedData();
   const { clock } = usePhone();
   const today = dayOf(useToday());
-  const { workouts, nextItemId, settings } = data;
-  const workout = workoutOn(data, day);
-  const items = workout?.items ?? [];
+  const { nextItemId, settings } = data;
+  const { time, items } = listOn(data, day);
 
-  function saveWorkout(changed: Workout, idsUsed = 0) {
+  function savePlan({ workouts, repeatingItems, usualTimes, nextItemId }: Plan) {
     // Asks the clock itself, because the screen may not have noticed midnight yet
     if (day < dayOf(clock.now())) return;
-    save({ workouts: withWorkout(workouts, day, changed), nextItemId: nextItemId + idsUsed });
+    save({ workouts, repeatingItems, usualTimes, nextItemId });
   }
 
-  const saveItems = (changed: WorkoutItem[], idsUsed?: number) =>
-    saveWorkout({ time: workout?.time ?? null, items: tidy(changed) }, idsUsed);
+  const withItems = (changed: WorkoutItem[], idsUsed = 0) =>
+    withWorkout({ ...data, nextItemId: nextItemId + idsUsed }, day, { time, items: tidy(changed) });
+
+  const usualRest = settings.automaticRests ? settings.defaultRest : null;
+  const repeatOf = (itemId: number) => {
+    const item = data.repeatingItems.find(({ id }) => id === itemId);
+    const part = item && partOn(item, day);
+    return part && { ...part.repeat, until: item.until };
+  };
+  const isRepeating = (itemId: number) => repeatOf(itemId) !== undefined;
 
   return {
-    workout,
+    workout: workoutOn(data, day),
     /** Whether the day is over, so that nothing here changes it any more. */
     isOver: day < today,
+    /** How an item Repeats. Undefined if it is for this day alone. */
+    repeatOf,
+    /** Whether a Rest is on other days too. */
+    isRepeatingRest: (restId: number) => isRepeatingRest(data, day, restId),
+    hasRepeating: items.some(({ id }) => isRepeating(id)),
     /** Goes at the end, after an automatic Rest unless those are turned off. */
-    addExercise(planned: PlannedExercise) {
+    addExercise(planned: PlannedExercise, repeat: WantedRepeat) {
       const rest: RestItem = { id: nextItemId + 1, kind: 'rest', seconds: settings.defaultRest };
       const exercise: ExerciseItem = { ...planned, id: nextItemId, kind: 'exercise' };
-      saveItems([...items, ...(settings.automaticRests ? [rest] : []), exercise], 2);
+      const added = withItems([...items, ...(settings.automaticRests ? [rest] : []), exercise], 2);
+      savePlan(repeat ? startRepeating(added, day, exercise.id, repeat, usualRest) : added);
     },
     addRestAfter(itemId: number) {
       const rest: RestItem = { id: nextItemId, kind: 'rest', seconds: settings.defaultRest };
-      saveItems(items.flatMap((item) => (item.id === itemId ? [item, rest] : [item])), 1);
+      savePlan(withItems(items.flatMap((item) => (item.id === itemId ? [item, rest] : [item])), 1));
     },
-    change(changed: WorkoutItem) {
-      saveItems(items.map((item) => (item.id === changed.id ? changed : item)));
+    /** For just this day, an item keeps the Repeat it has, or starts to Repeat if it didn't. */
+    changeExercise(id: number, planned: PlannedExercise, days: Days, repeat: WantedRepeat) {
+      if (isRepeating(id) && days === 'future') {
+        savePlan(repeat ? changeRepeating(data, day, id, { planned, ...repeat }) : stopRepeating(data, day, id, planned));
+        return;
+      }
+      const changed = withItems(items.map((item) => (item.id === id ? { ...planned, id, kind: 'exercise' } : item)));
+      savePlan(repeat && !isRepeating(id) ? startRepeating(changed, day, id, repeat, usualRest) : changed);
+    },
+    changeRest(id: number, seconds: number, days: Days) {
+      savePlan(
+        days === 'future'
+          ? changeRest(data, day, id, seconds)
+          : withItems(items.map((item) => (item.id === id ? { id, kind: 'rest', seconds } : item))),
+      );
     },
     /** Removing an Exercise between two Rests keeps the first of them. */
-    remove(itemId: number) {
-      saveItems(items.filter((item) => item.id !== itemId));
+    remove(id: number, days: Days) {
+      if (days === 'this') savePlan(withItems(items.filter((item) => item.id !== id)));
+      else savePlan(isRepeating(id) ? removeRepeating(data, day, id) : changeRest(data, day, id, null));
     },
     /** Takes one of the orders from `ordersFor`. */
-    reorder: (ordered: WorkoutItem[]) => saveItems(ordered),
-    setTime: (time: TimeOfDay | null) => saveWorkout({ time, items }),
+    reorder: (ordered: WorkoutItem[]) => savePlan(withItems(ordered)),
+    /** Whether future days don't have the order and Rests this day was given since it had these items. */
+    differsFromFuture: (since: WorkoutItem[]) => arrangeFutureDays(data, day, since) !== data,
+    arrangeFutureDays: (since: WorkoutItem[]) => savePlan(arrangeFutureDays(data, day, since)),
+    setTime(time: TimeOfDay | null, days: 'this' | 'weekday' | 'all') {
+      savePlan(days === 'this' ? withWorkout(data, day, { time, items }) : setUsualTime(data, day, days, time));
+    },
   };
-}
-
-type Workouts = Record<Day, Workout>;
-
-/** A Workout with nothing left in it is gone, so its day is simply not planned. */
-function withWorkout(workouts: Workouts, day: Day, workout: Workout): Workouts {
-  const { [day]: _, ...others } = workouts;
-  return workout.items.length > 0 ? { ...others, [day]: workout } : others;
-}
-
-/** Takes an Exercise out of the plans from one day on. Earlier days keep it. */
-export function withoutExercise(workouts: Workouts, exerciseId: number, from: Day): Workouts {
-  return Object.entries(workouts).reduce((kept, [day, workout]) => {
-    if (day < from) return kept;
-    const items = workout.items.filter((item) => item.kind === 'rest' || item.exerciseId !== exerciseId);
-    return withWorkout(kept, day, { ...workout, items: tidy(items) });
-  }, workouts);
 }

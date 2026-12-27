@@ -10,17 +10,24 @@ import { Button } from '../look/Button';
 import { AmountFields, Choice, Choices, FormScreen, Label, Missing } from '../look/Form';
 import { categoryTints } from '../look/theme';
 import { Words } from '../look/Words';
-import { usePlan } from '../plan/usePlan';
+import { usePlan, type Days } from '../plan/usePlan';
 import type { ExerciseItem } from '../plan/workout';
 import { useSettings } from '../settings/useSettings';
 
 const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
 import { DayOver } from './DayOver';
+import { RepeatFields, RepeatNow, type RepeatEntry } from './RepeatFields';
+import { WhichDays } from './WhichDays';
+
+const removeLabels: Record<Days, string> = {
+  this: 'Remove from just this day',
+  future: 'Remove from this and future days',
+};
 
 /** Sets the Target of an Exercise being added to a day, or changes or removes one already there. */
 export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps<Screens, 'ExerciseItem'>) {
   const { params } = route;
-  const { workout, isOver, addExercise, change, remove } = usePlan(params.day);
+  const { workout, isOver, repeatOf, addExercise, changeExercise, remove } = usePlan(params.day);
   const { find } = useExercises();
   const { settings } = useSettings();
   const { amountFrom, textsFor } = useAmounts();
@@ -41,6 +48,14 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
   const [rest, setRest] = useState(() =>
     textsFor('rest', original && original.target.sets > 1 ? original.restBetweenSets : settings.defaultRest),
   );
+  const [repeating] = useState(() => original && repeatOf(original.id));
+  const [days, setDays] = useState<Days>('this');
+  const [repeat, setRepeat] = useState<RepeatEntry>({
+    every: repeating?.every ?? null,
+    hasEnd: Boolean(repeating?.until),
+    until: repeating?.until ?? null,
+  });
+  const isForThisDay = repeating !== undefined && days === 'this';
   const [hasTriedToSave, setHasTriedToSave] = useState(false);
 
   const entered = {
@@ -51,6 +66,8 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
   const missing: string[] = [];
   if (entered.amount === null) missing.push(missingAmounts[type]);
   if (entered.sets === null) missing.push('the number of sets');
+  const lacksEnd = !isForThisDay && repeat.every !== null && repeat.hasEnd && repeat.until === null;
+  if (lacksEnd) missing.push('the last day');
 
   function chooseType(chosen: TrackingType) {
     if (chosen === type) return;
@@ -59,7 +76,7 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
   }
 
   function saveItem() {
-    if (entered.amount === null || entered.sets === null) {
+    if (entered.amount === null || entered.sets === null || lacksEnd) {
       setHasTriedToSave(true);
       return;
     }
@@ -68,18 +85,19 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
       target: { type, amount: entered.amount, sets: entered.sets, weight: entered.weight },
       restBetweenSets: amountFrom('rest', rest) ?? 0,
     };
+    const wanted = repeat.every && { every: repeat.every, until: repeat.hasEnd ? repeat.until : null };
     if (original) {
-      change({ ...original, ...planned });
+      changeExercise(original.id, planned, days, wanted);
       navigation.goBack();
     } else {
-      addExercise(planned);
+      addExercise(planned, wanted);
       navigation.pop(2); // Past the screen where it was chosen
     }
   }
 
   function removeItem(id: number) {
     navigation.goBack();
-    remove(id);
+    remove(id, days);
   }
 
   if (isOver) return <DayOver onClose={navigation.goBack} />;
@@ -97,6 +115,7 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
         </>
       }
     >
+      {repeating && <WhichDays days={days} onChoose={setDays} />}
       {types.length > 1 && (
         <>
           <Label>Measure it by</Label>
@@ -131,9 +150,14 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
           </Words>
         </>
       )}
+      {isForThisDay ? (
+        <RepeatNow repeat={repeating} />
+      ) : (
+        <RepeatFields day={params.day} entry={repeat} now={repeating} onChange={setRepeat} />
+      )}
       {original && (
         <View style={styles.remove}>
-          <Button label="Remove from workout" onPress={() => removeItem(original.id)} />
+          <Button label={repeating ? removeLabels[days] : 'Remove from workout'} onPress={() => removeItem(original.id)} />
         </View>
       )}
     </FormScreen>

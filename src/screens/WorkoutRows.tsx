@@ -2,6 +2,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useAmounts } from '../amounts/useAmounts';
 import type { Exercise } from '../exercises/exercise';
+import { Icon } from '../look/Icon';
 import { categoryTints, ink, useColors } from '../look/theme';
 import { LARGEST_TEXT, Words } from '../look/Words';
 import { outlineOf, type Target, type WorkoutItem } from '../plan/workout';
@@ -29,7 +30,14 @@ export function keysOf(items: WorkoutItem[]): string[] {
   });
 }
 
-export function ExerciseContent({ exercise, target }: { exercise: Pick<Exercise, 'name' | 'category'>; target: Target }) {
+interface ExerciseContentProps {
+  exercise: Pick<Exercise, 'name' | 'category'>;
+  target: Target;
+  /** How often it Repeats, such as "Weekly", if it does. */
+  repeats?: string;
+}
+
+export function ExerciseContent({ exercise, target, repeats }: ExerciseContentProps) {
   const colors = useColors();
   const { amountInCircle, setsAndWeight } = useAmounts();
   const { number, unit } = amountInCircle(target);
@@ -47,9 +55,19 @@ export function ExerciseContent({ exercise, target }: { exercise: Pick<Exercise,
         <Words size={22} weight="bold" numberOfLines={1} style={styles.name}>
           {exercise.name}
         </Words>
-        <Words size={16} color={colors.quietText} numberOfLines={1}>
-          {setsAndWeight(target)}
-        </Words>
+        <View style={styles.detail}>
+          <Words size={16} color={colors.quietText} numberOfLines={1}>
+            {setsAndWeight(target)}
+          </Words>
+          {repeats && (
+            <View style={styles.repeats}>
+              <Icon name="repeat" size={16} color={colors.quietText} />
+              <Words size={15} color={colors.quietText} numberOfLines={1} style={styles.shrinks}>
+                {repeats}
+              </Words>
+            </View>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -80,6 +98,10 @@ const styles = StyleSheet.create({
   unit: { lineHeight: 15 },
   words: { flex: 1 },
   name: { letterSpacing: -0.4 },
+  detail: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // Where both don't fit, this is cut short, and its icon still says that it Repeats
+  repeats: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  shrinks: { flexShrink: 1 },
   gap: { flexDirection: 'row', alignItems: 'center', gap: 46, paddingLeft: 30 },
   line: { width: 6, height: 28, borderRadius: 3 },
 });
