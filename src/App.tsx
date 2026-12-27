@@ -2,6 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -12,17 +13,21 @@ import { PhoneProvider, useAppearance } from './phone/PhoneContext';
 import type { Day } from './plan/day';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { ChooseExerciseScreen } from './screens/ChooseExerciseScreen';
+import { CorrectResultScreen } from './screens/CorrectResultScreen';
+import { EndEarlyScreen } from './screens/EndEarlyScreen';
 import { ExerciseFormScreen } from './screens/ExerciseFormScreen';
 import { ExerciseItemScreen } from './screens/ExerciseItemScreen';
 import { ExercisesScreen } from './screens/ExercisesScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
+import { ReorderScreen } from './screens/ReorderScreen';
 import { RestLengthScreen } from './screens/RestLengthScreen';
 import { RestScreen } from './screens/RestScreen';
+import { ResumeScreen } from './screens/ResumeScreen';
 import { SessionScreen } from './screens/SessionScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TodayScreen } from './screens/TodayScreen';
 import { WorkoutTimeScreen } from './screens/WorkoutTimeScreen';
-import { SessionProvider } from './session/SessionContext';
+import { SessionProvider, useWaitingSession } from './session/SessionContext';
 
 /** The screens that open over the tabs, and what each needs to be told. */
 export type Screens = {
@@ -37,6 +42,11 @@ export type Screens = {
   WorkoutTime: { day: Day };
   /** The Session started on this day: guides through it, and shows how it went once it is over. */
   Session: { day: Day };
+  /** Changes the order of what is left of the Session in progress. */
+  Reorder: undefined;
+  /** Corrects what was done, in a Session in progress or one that is over. */
+  CorrectResult: { day: Day; itemId: number };
+  EndEarly: undefined;
   RestLength: undefined;
 };
 
@@ -52,14 +62,31 @@ export function App({ phone }: { phone: Phone }) {
             <SessionProvider>
               {/* Dark icons, because the header behind them is coral in both modes */}
               <StatusBar style="dark" />
-              <NavigationContainer documentTitle={{ enabled: false }}>
-                <AllScreens />
-              </NavigationContainer>
+              <Opened />
             </SessionProvider>
           </SavedDataProvider>
         </SafeAreaProvider>
       </PhoneProvider>
     </GestureHandlerRootView>
+  );
+}
+
+/** An interrupted Session comes before everything else, so it can't be missed or replaced. */
+function Opened() {
+  const { waiting } = useWaitingSession();
+  const [decidedOn, setDecidedOn] = useState<Day | null>(null);
+  if (waiting) return <ResumeScreen session={waiting} onDecide={setDecidedOn} />;
+  return (
+    <NavigationContainer
+      documentTitle={{ enabled: false }}
+      initialState={
+        decidedOn === null
+          ? undefined
+          : { routes: [{ name: 'Tabs' }, { name: 'Session', params: { day: decidedOn } }] }
+      }
+    >
+      <AllScreens />
+    </NavigationContainer>
   );
 }
 
@@ -76,6 +103,9 @@ function AllScreens() {
       <Stack.Screen name="Rest" component={RestScreen} />
       <Stack.Screen name="WorkoutTime" component={WorkoutTimeScreen} />
       <Stack.Screen name="Session" component={SessionScreen} />
+      <Stack.Screen name="Reorder" component={ReorderScreen} />
+      <Stack.Screen name="CorrectResult" component={CorrectResultScreen} />
+      <Stack.Screen name="EndEarly" component={EndEarlyScreen} />
       <Stack.Screen name="RestLength" component={RestLengthScreen} />
     </Stack.Navigator>
   );

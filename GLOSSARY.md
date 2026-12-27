@@ -51,11 +51,11 @@ The record of what the user actually did when carrying out a **Workout**.
 _Avoid_: Workout (for the performed record), log
 
 **Result**:
-What the user actually achieved for a **Workout Item** in a **Session**, which may differ from its **Target**.
+What the user actually achieved for a **Workout Item** in a **Session**, which may differ from its **Target**. An **Exercise** is finished once every **Set** of its **Target** was done, however much was achieved in each.
 _Avoid_: Actual, score
 
 **Skipped**:
-The state of a **Workout Item** the user passed over during a **Session**. It adds nothing to totals.
+The state of a **Workout Item** the user passed over during a **Session** without doing any of it. It adds nothing to totals. An **Exercise** left partway keeps the **Sets** done and is not Skipped.
 _Avoid_: Missed
 
 **Hand-Logged Session**:
@@ -63,7 +63,7 @@ A **Session** the user entered afterwards instead of carrying it out with the ap
 _Avoid_: Manual workout
 
 **Ended Early**:
-A **Session** the user chose to stop before its last **Workout Item**. It still counts as a **Workout Day** if at least one **Exercise** was finished.
+A **Session** that stopped before its last **Workout Item**, because the user chose to or because the app closed and the user didn't carry on that day. It still counts as a **Workout Day** if at least one **Exercise** was finished.
 _Avoid_: Failed, cancelled, incomplete
 
 **Missed**:

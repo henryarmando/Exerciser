@@ -1,4 +1,4 @@
-import type { Part, SessionInProgress, SessionItem } from './session';
+import { isFinished, type Part, type SessionInProgress, type SessionItem } from './session';
 
 /** What the user is doing now: "Sit-ups", "Rest" or "Get ready" */
 export function nameOf({ items }: SessionInProgress, part: Part) {
@@ -14,7 +14,7 @@ export function progressOf({ items, part }: SessionInProgress) {
 
   const item = items[part.item];
   const place = exercisesIn(items.slice(0, part.item + 1));
-  if (item.kind === 'rest') return `${place} of ${all} done`;
+  if (item.kind === 'rest') return `${items.filter(isFinished).length} of ${all} done`;
   const set = `set ${part.set + 1} of ${item.target.sets}`;
   if (part.kind === 'rest') return `${item.name}, ${set} done`;
   return item.target.sets > 1 ? `${place} of ${all}, ${set}` : `${place} of ${all}`;
@@ -27,3 +27,7 @@ export function countExercises(items: SessionItem[]) {
   const count = exercisesIn(items);
   return `${count} ${count === 1 ? 'exercise' : 'exercises'}`;
 }
+
+/** "Sit-ups" becomes "sit-ups", but "TRX rows" stays as it is. */
+export const midSentence = (name: string) =>
+  /^[A-Z][A-Z]/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);

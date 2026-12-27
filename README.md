@@ -25,6 +25,7 @@ npm run preview      # the app in a browser, for looking at screens
 - `src/exercises` is the library of Exercises, and the ones it starts with.
 - `src/plan` is the Workout of each day: its items, their order, its time and how long it takes.
 - `src/amounts` turns stored amounts into words, and typed ones into stored amounts.
+- `src/streak` works out the Streak from history, under the Streak Rule in force on each day.
 - `src/settings` is what the user chose in Settings.
 - `src/data` is what the app keeps, and its version.
 - `src/screens` and `src/look` are the five tabs and the Modern look they share.

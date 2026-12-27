@@ -62,19 +62,22 @@ interface AmountFieldsProps {
   texts: string[];
   onChange(texts: string[]): void;
   isOptional?: boolean;
+  /** Tells apart several of the same: "Set 1" makes "Set 1, number of reps". */
+  prefix?: string;
 }
 
 /** Text fields for an amount, each with its own label. */
-export function AmountFields({ measure, texts, onChange, isOptional }: AmountFieldsProps) {
+export function AmountFields({ measure, texts, onChange, isOptional, prefix }: AmountFieldsProps) {
   const colors = useColors();
   const { fieldsFor } = useAmounts();
+  const labels = fieldsFor(measure).map((name) => (prefix ? `${prefix}, ${name.toLowerCase()}` : name));
   return (
     <View style={styles.amounts}>
-      {fieldsFor(measure).map((name, index) => (
-        <View key={name} style={styles.amount}>
-          <Label>{name}</Label>
+      {labels.map((label, index) => (
+        <View key={label} style={styles.amount}>
+          <Label>{label}</Label>
           <Field
-            accessibilityLabel={name}
+            accessibilityLabel={label}
             value={texts[index]}
             onChangeText={(text) =>
               onChange(texts.map((old, other) => (other === index ? acceptedText(measure, text) : old)))

@@ -45,26 +45,24 @@ export function TabScreen({ title, subtitle, action, footer, children }: TabScre
           />
         </Svg>
         <View style={[styles.heading, { paddingTop: top + 24 }]}>
-          <View style={styles.fill}>
-            <Words
-              accessibilityRole="header"
-              size={44}
-              weight="bold"
-              color={ink}
-              style={styles.title}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {title}
-            </Words>
-            {subtitle && (
-              <Words size={17} color={ink}>
-                {subtitle}
-              </Words>
-            )}
-          </View>
+          <Words
+            accessibilityRole="header"
+            size={44}
+            weight="bold"
+            color={ink}
+            style={styles.title}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {title}
+          </Words>
           {action}
         </View>
+        {subtitle && (
+          <Words size={17} color={ink} style={styles.subtitle}>
+            {subtitle}
+          </Words>
+        )}
       </View>
       <Appear>
         <Animated.ScrollView
@@ -86,7 +84,8 @@ export function TabScreen({ title, subtitle, action, footer, children }: TabScre
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingLeft: 26, paddingRight: 24 },
-  title: { letterSpacing: -1.5 },
+  title: { flex: 1, letterSpacing: -1.5 },
+  subtitle: { paddingLeft: 26, paddingRight: 24 },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 24 },
   footer: { paddingHorizontal: 24, paddingTop: 12, gap: 10 },
 });
