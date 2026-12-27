@@ -28,7 +28,7 @@ export interface SavedData {
   sessionInProgress: SessionInProgress | null;
 }
 
-const VERSION = 5;
+const VERSION = 6;
 
 /** Each step turns data of that version into the next one. */
 const upgrades: Record<number, (old: any) => object> = {
@@ -50,6 +50,20 @@ const upgrades: Record<number, (old: any) => object> = {
     },
   }),
   4: (old) => ({ ...old, version: 5, sessions: {}, sessionInProgress: null }),
+  5: (old) => {
+    const withItems = (session: any) => ({
+      ...session,
+      items: session.items.map((item: any) => ({ ...item, skipped: false })),
+    });
+    return {
+      ...old,
+      version: 6,
+      sessions: Object.fromEntries(
+        Object.entries(old.sessions).map(([day, session]) => [day, { ...withItems(session), endedEarly: null }]),
+      ),
+      sessionInProgress: old.sessionInProgress && withItems(old.sessionInProgress),
+    };
+  },
 };
 
 /** What the first version of the app started with. The upgrades add the rest. */

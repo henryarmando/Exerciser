@@ -20,14 +20,15 @@ export interface Row {
   key: string;
   /** Everything a screen reader says about the row. */
   label: string;
-  /** What pressing it does, for a screen reader. */
+  /** What pressing it does, or how to move it, for a screen reader. */
   hint: string;
   /** Fixed, so that rows can be placed without first being measured. */
   height: number;
   content: ReactNode;
   /** `quiet` has a fainter handle. `none` can't be moved. */
   handle: 'plain' | 'quiet' | 'none';
-  onPress(): void;
+  /** Without it, the row can only be moved. */
+  onPress?(): void;
 }
 
 interface ReorderableListProps {
@@ -230,13 +231,13 @@ function MovableRow({ row, top, places, isMoving, drag, onDrop, onReorder }: Mov
       ]}
     >
       <Pressable
-        accessibilityRole="button"
+        accessibilityRole={row.onPress && 'button'}
         accessibilityLabel={row.label}
         accessibilityHint={row.hint}
         accessibilityActions={actions}
         onAccessibilityAction={move}
         onPress={row.onPress}
-        style={({ pressed }) => [styles.content, pressed && { opacity: 0.6 }]}
+        style={({ pressed }) => [styles.content, pressed && row.onPress && { opacity: 0.6 }]}
       >
         {row.content}
       </Pressable>

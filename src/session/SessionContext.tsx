@@ -33,17 +33,24 @@ export function useSession() {
   return {
     session: useSyncExternalStore(runner.onChange, runner.current),
     completeSet: runner.completeSet,
+    skip: runner.skip,
+    addToRest: runner.addToRest,
     pause: runner.pause,
     resume: runner.resume,
+    reorder: runner.reorder,
+    endEarly: runner.endEarly,
+    correct: runner.correct,
+    unlessDoubleTap: runner.unlessDoubleTap,
+    unlessJustMoved: runner.unlessJustMoved,
     /** Starts a day's Workout as it is planned now. Says whether it did. */
     start(day: Day) {
       const planned = saved.current().workouts[day]?.items ?? [];
       return runner.start(
         day,
         planned.map((item): SessionItem => {
-          if (item.kind === 'rest') return item;
+          if (item.kind === 'rest') return { ...item, skipped: false };
           const { name, category } = find(item.exerciseId);
-          return { ...item, name, category, result: { sets: [], weight: item.target.weight } };
+          return { ...item, name, category, result: { sets: [], weight: item.target.weight }, skipped: false };
         }),
       );
     },

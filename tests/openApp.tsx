@@ -47,4 +47,4 @@ export async function drag(row: string, distance: number) {
 
 /** Uses one of the extra actions a screen reader offers on something. */
 export const doAction = (name: string, action: string) =>
-  fireEvent(screen.getByRole('button', { name }), 'accessibilityAction', { nativeEvent: { actionName: action } });
+  fireEvent(screen.getByLabelText(name), 'accessibilityAction', { nativeEvent: { actionName: action } });

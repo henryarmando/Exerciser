@@ -1,60 +1,10 @@
 import { act, screen } from '@testing-library/react-native';
 
-import { fakePhone, type FakePhone } from './fakePhone';
+import { fakePhone } from './fakePhone';
 import { openApp, openTab, pressBack, tap, type } from './openApp';
-
-const library = [
-  { id: 1, name: 'Push-ups', description: '', category: 'Chest', trackingTypes: ['reps'] },
-  { id: 2, name: 'Plank', description: '', category: 'Abdomen', trackingTypes: ['time'] },
-  { id: 3, name: 'Run', description: '', category: 'Cardio', trackingTypes: ['distance', 'time'] },
-  { id: 4, name: 'TRX rows', description: '', category: 'Arms', trackingTypes: ['reps'] },
-];
-
-const exercise = (id: number, exerciseId: number, target: object, restBetweenSets = 60) => ({
-  id,
-  kind: 'exercise',
-  exerciseId,
-  target: { sets: 1, weight: null, ...target },
-  restBetweenSets,
-});
-const rest = (id: number, seconds: number) => ({ id, kind: 'rest', seconds });
-
-const PLANK = exercise(1, 2, { type: 'time', amount: 60 });
-const PUSH_UPS = exercise(2, 1, { type: 'reps', amount: 10 });
-const RUN = exercise(3, 3, { type: 'distance', amount: 1609.344 });
-
-/** What the version before Sessions stored, with this planned for the 24th. */
-const planned = (...items: object[]) =>
-  JSON.stringify({
-    version: 4,
-    welcomeDismissed: true,
-    exercises: library,
-    nextExerciseId: 5,
-    deletedExercises: [],
-    workouts: { '2026-12-24': { time: null, items } },
-    nextItemId: 50,
-    settings: {
-      units: { distance: 'miles', weight: 'pounds' },
-      weekStart: 1,
-      defaultRest: 60,
-      automaticRests: true,
-    },
-  });
-
-const passTime = (phone: FakePhone, seconds: number) => act(async () => phone.passTime(seconds));
-const unlock = (phone: FakePhone) => act(async () => phone.unlock());
-
-/** Opens the app at nine with these items planned, and starts the Workout. */
-async function start(items: object[], options: Parameters<typeof fakePhone>[0] = {}) {
-  const phone = fakePhone({ now: '2026-12-24T09:00', stored: planned(...items), ...options });
-  const app = await openApp(phone);
-  await tap('Start workout');
-  return { phone, app };
-}
-
-const isDoing = (name: string) => expect(screen.getByRole('header', { name })).toBeVisible();
-const shows = (text: string) => expect(screen.getByText(text)).toBeVisible();
-const saved = (phone: FakePhone) => JSON.parse(phone.storage.read()!);
+import {
+  exercise, isDoing, passTime, planned, PLANK, PUSH_UPS, rest, RUN, saved, shows, start, unlock,
+} from './sessions';
 
 test('a Workout is guided from the starting countdown to the end, and is saved', async () => {
   const { phone } = await start([
@@ -108,6 +58,7 @@ test('a Workout is guided from the starting countdown to the end, and is saved',
   isDoing('Workout complete');
   shows('3 exercises done');
   shows('13:28'); // 3 + 20 + 30 + 20 + 45 + 90 + 600 seconds
+  await passTime(phone, 1); // A double tap would do nothing
   await tap('Done');
   shows("✓ Today's workout is done, in 13 minutes 28 seconds.");
 
@@ -118,6 +69,7 @@ test('a Workout is guided from the starting countdown to the end, and is saved',
     day: '2026-12-24',
     startedAt: new Date('2026-12-24T09:00').getTime(),
     duration: 808,
+    endedEarly: null,
     items: [
       {
         id: 1,
@@ -128,8 +80,9 @@ test('a Workout is guided from the starting countdown to the end, and is saved',
         target: { type: 'reps', amount: 10, sets: 2, weight: 9.0718474 },
         restBetweenSets: 30,
         result: { sets: [{ reps: 10 }, { reps: 10 }], weight: 9.0718474 },
+        skipped: false,
       },
-      { id: 2, kind: 'rest', seconds: 45 },
+      { id: 2, kind: 'rest', seconds: 45, skipped: false },
       expect.objectContaining({ name: 'Plank', result: { sets: [{ time: 90 }], weight: null } }),
       expect.objectContaining({ name: 'Run', result: { sets: [{ distance: 1609.344 }], weight: null } }),
     ],
@@ -200,6 +153,7 @@ describe('Pausing', () => {
     expect(screen.queryByRole('button', { name: 'Complete exercise' })).toBeNull();
     await passTime(phone, 500);
     await tap('Resume');
+    await passTime(phone, 1);
     await tap('Complete exercise');
 
     await passTime(phone, 10);
@@ -208,7 +162,7 @@ describe('Pausing', () => {
     shows('0:20');
     await tap('Resume');
     await passTime(phone, 20 + 60);
-    expect(saved(phone).sessions['2026-12-24'].duration).toBe(103); // 3 + 10 + 30 + 60
+    expect(saved(phone).sessions['2026-12-24'].duration).toBe(104); // 3 + 10 + 1 + 30 + 60
   });
 });
 
@@ -240,6 +194,7 @@ describe('With the phone locked', () => {
     await passTime(phone, 60);
     await tap('Resume');
     expect(phone.notification()).toBe('Push-ups 0:05');
+    await passTime(phone, 1);
     await tap('Complete exercise');
     expect(phone.notification()).toBeNull();
     expect(phone.isScreenKeptOn()).toBe(false);
@@ -349,7 +304,9 @@ describe('While it runs', () => {
     await passTime(phone, 80);
     isDoing('Push-ups');
     shows('10');
+    await passTime(phone, 1);
     await tap('Complete exercise');
+    await passTime(phone, 1);
     await tap('Done');
 
     const { sessions, workouts } = saved(phone);
@@ -372,9 +329,9 @@ describe('While it runs', () => {
     await passTime(phone, 1);
     isDoing('Rest');
     expect(phone.notification()).toBe('Rest 0:30');
-    await passTime(phone, 30);
+    await passTime(phone, 31);
     await tap('Complete exercise');
-    expect(saved(phone).sessions['2026-12-24'].duration).toBe(93);
+    expect(saved(phone).sessions['2026-12-24'].duration).toBe(94);
   });
 
   test('its state is saved at every change', async () => {
@@ -385,6 +342,7 @@ describe('While it runs', () => {
     expect(progress().part).toEqual({ kind: 'exercise', item: 0, set: 0, seconds: 60 });
     await tap('Pause');
     expect(progress().pausedAt).toBe(new Date('2026-12-24T09:00:03').getTime());
+    await passTime(phone, 1);
     await tap('Resume');
     await passTime(phone, 60);
     expect(progress().items[0].result.sets).toEqual([{ time: 60 }]);
@@ -399,6 +357,7 @@ test('a Session that runs past midnight belongs to the day it started', async ()
   await tap('Return to workout');
   await tap('Complete exercise');
   isDoing('Workout complete');
+  await passTime(phone, 1);
   await tap('Done');
   shows('Nothing planned today');
   expect(Object.keys(saved(phone).sessions)).toEqual(['2026-12-24']);
@@ -407,10 +366,11 @@ test('a Session that runs past midnight belongs to the day it started', async ()
 test('a Rest left at the very end is skipped, and a Rest between Sets can be none', async () => {
   const { phone } = await start([exercise(4, 4, { type: 'reps', amount: 8, sets: 2 }, 0), rest(9, 30)]);
   shows('Next: TRX rows, 2 sets of 8');
-  await passTime(phone, 3);
+  await passTime(phone, 4);
   await tap('Complete set');
   shows('1 of 1 exercise, set 2 of 2');
   shows('Then you are done');
+  await passTime(phone, 1);
   await tap('Complete exercise');
   isDoing('Workout complete');
 });
@@ -426,7 +386,7 @@ test('closing the app stops the timers and the notification', async () => {
 
 test('without reduced motion it all works the same', async () => {
   const { phone } = await start([RUN, PLANK], { reducedMotion: false, darkMode: true });
-  await passTime(phone, 3);
+  await passTime(phone, 4);
   await tap('Complete exercise');
   await passTime(phone, 60);
   isDoing('Workout complete');

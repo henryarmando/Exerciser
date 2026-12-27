@@ -17,6 +17,7 @@ import { estimateSeconds } from '../plan/estimate';
 import { timeInWords } from '../plan/timeOfDay';
 import { usePlan } from '../plan/usePlan';
 import type { Workout } from '../plan/workout';
+import { hasResults, type Session } from '../session/session';
 import { useSession } from '../session/SessionContext';
 import { WorkoutList } from './WorkoutList';
 
@@ -37,6 +38,13 @@ export function TodayScreen() {
   const isPlanned = workout !== undefined;
   const done = data.sessions[day];
 
+  function doneInWords({ duration, endedEarly }: Session) {
+    const time = amountInWords({ type: 'time', amount: duration });
+    return endedEarly
+      ? `You ended today's workout early, after ${time}. What you did still counts.`
+      : `✓ Today's workout is done, in ${time}.`;
+  }
+
   async function startWorkout() {
     if (await start(day)) navigate('Session', { day });
   }
@@ -49,10 +57,11 @@ export function TodayScreen() {
     if (!isPlanned) {
       return <Button label="Add exercise" kind="main" onPress={() => navigate('ChooseExercise', { day })} />;
     }
-    if (!done) return <Button label="Start workout" kind="main" onPress={startWorkout} />;
+    // Nothing is lost by starting again after one in which nothing was done
+    if (!done || !hasResults(done)) return <Button label="Start workout" kind="main" onPress={startWorkout} />;
     return (
       <Words size={17} weight="semiBold" style={styles.done}>
-        {`✓ Today's workout is done, in ${amountInWords({ type: 'time', amount: done.duration })}.`}
+        {doneInWords(done)}
       </Words>
     );
   }
