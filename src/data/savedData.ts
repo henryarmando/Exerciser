@@ -28,7 +28,7 @@ export interface SavedData {
   sessionInProgress: SessionInProgress | null;
 }
 
-const VERSION = 6;
+const VERSION = 7;
 
 /** Each step turns data of that version into the next one. */
 const upgrades: Record<number, (old: any) => object> = {
@@ -64,6 +64,11 @@ const upgrades: Record<number, (old: any) => object> = {
       sessionInProgress: old.sessionInProgress && withItems(old.sessionInProgress),
     };
   },
+  6: (old) => ({
+    ...old,
+    version: 7,
+    settings: { ...old.settings, streakRules: [{ from: null, rule: 'every-other-day' }] },
+  }),
 };
 
 /** What the first version of the app started with. The upgrades add the rest. */

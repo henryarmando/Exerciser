@@ -520,7 +520,7 @@ describe('An update of the app', () => {
     await tap('Set a time');
     await tap('Save');
     expect(saved(phone)).toMatchObject({
-      version: 6,
+      version: 7,
       sessions: {
         [DAY]: { day: DAY, startedAt: began, duration: 63, endedEarly: null, items: [{ ...push, skipped: false }] },
       },
