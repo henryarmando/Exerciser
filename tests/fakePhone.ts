@@ -29,12 +29,12 @@ export interface FakePhone extends Phone {
   /** Everything heard since the phone was made, as "09:20:00 countdown". */
   heard: string[];
   vibrations: number;
-  /** What the user was offered to share. */
-  shared: string[];
   /** The notification on show with its clock if it has one, as "Timer running 19:59", or null. */
   notification(): string | null;
   isScreenKeptOn(): boolean;
   isUsingLocation(): boolean;
+  /** How often the app asked to use location. */
+  locationRequests: number;
 }
 
 /** A phone whose clock, location, storage and settings the test controls. */
@@ -55,11 +55,11 @@ export function fakePhone({
   const wakes = new Set<{ at: number; listener: () => void }>();
   const watchers = listeners<LocationReading>();
   const heard: string[] = [];
-  const shared: string[] = [];
   let vibrations = 0;
   let isLocked = false;
   let screenHolds = 0;
   let locationAllowed = false;
+  let locationRequests = 0;
   let notificationsAllowed = false;
   let running: (LockedNotification & { usesLocation: boolean }) | null = null;
 
@@ -111,7 +111,10 @@ export function fakePhone({
       },
     },
     location: {
-      requestAccess: async () => (locationAllowed = allowsLocation),
+      async requestAccess() {
+        locationRequests++;
+        return (locationAllowed = allowsLocation);
+      },
       watch(listener) {
         if (!locationAllowed) throw new Error('Android refuses location without access');
         return watchers.add(listener);
@@ -130,12 +133,12 @@ export function fakePhone({
       },
     },
 
-    shareText: (text) => void shared.push(text),
-
     heard,
-    shared,
     get vibrations() {
       return vibrations;
+    },
+    get locationRequests() {
+      return locationRequests;
     },
     notification() {
       if (!running || !notificationsAllowed) return null;

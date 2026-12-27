@@ -19,6 +19,8 @@ export interface ExerciseItem {
   target: Target;
   /** In seconds. Only matters with more than one Set. */
   restBetweenSets: number;
+  /** Whether GPS measures the distance. Never true for reps. */
+  gps: boolean;
 }
 
 export interface RestItem {

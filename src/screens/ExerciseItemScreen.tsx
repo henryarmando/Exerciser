@@ -8,7 +8,8 @@ import { TRACKING_TYPES, trackingLabels, type TrackingType } from '../exercises/
 import { useExercises } from '../exercises/useExercises';
 import { Button } from '../look/Button';
 import { AmountFields, Choice, Choices, FormScreen, Label, Missing } from '../look/Form';
-import { categoryTints } from '../look/theme';
+import { SwitchRow } from '../look/SettingRows';
+import { categoryTints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import { usePlan } from '../plan/usePlan';
 import type { ExerciseItem } from '../plan/workout';
@@ -23,6 +24,7 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
   const { find } = useExercises();
   const { settings } = useSettings();
   const { amountFrom, textsFor } = useAmounts();
+  const colors = useColors();
   // Kept as it was, so the form doesn't change while it closes after removing
   const [original] = useState(() =>
     'itemId' in params
@@ -40,6 +42,9 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
   const [rest, setRest] = useState(() =>
     textsFor('rest', original && original.target.sets > 1 ? original.restBetweenSets : settings.defaultRest),
   );
+  // Follows the Category until the user says otherwise. Reps have no use for it, so they say nothing.
+  const [chosenGps, setChosenGps] = useState(original && original.target.type !== 'reps' ? original.gps : null);
+  const gps = type !== 'reps' && (chosenGps ?? exercise.category === 'Cardio');
   const [hasTriedToSave, setHasTriedToSave] = useState(false);
 
   const entered = {
@@ -66,6 +71,7 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
       exerciseId: exercise.id,
       target: { type, amount: entered.amount, sets: entered.sets, weight: entered.weight },
       restBetweenSets: amountFrom('rest', rest) ?? 0,
+      gps,
     };
     if (original) {
       change({ ...original, ...planned });
@@ -113,6 +119,14 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
         </>
       )}
       <AmountFields measure={type} texts={amount} onChange={setAmount} />
+      {type !== 'reps' && (
+        <View style={styles.gps}>
+          <SwitchRow label="Measure distance with GPS" isOn={gps} onChange={setChosenGps} />
+          <Words size={15} color={colors.quietText} style={styles.gpsNote}>
+            For outdoors, also with your phone locked. Turn it off for a treadmill or exercise bike.
+          </Words>
+        </View>
+      )}
       <View style={styles.pair}>
         <View style={styles.half}>
           <AmountFields measure="sets" texts={sets} onChange={setSets} />
@@ -141,6 +155,8 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
 const styles = StyleSheet.create({
   pair: { flexDirection: 'row', gap: 12 },
   half: { flex: 1 },
+  gps: { marginTop: 14 },
+  gpsNote: { marginLeft: 4, lineHeight: 21 },
   note: { marginTop: 8, marginLeft: 4 },
   remove: { marginTop: 32 },
 });

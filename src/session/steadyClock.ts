@@ -9,9 +9,12 @@ export function steadyClock(clock: Pick<Clock, 'now' | 'steady' | 'wakeAt'>) {
   const now = () => new Date(clock.steady() + offset);
   /** The same moment by the phone's own clock, for Android to show. */
   const byPhone = (time: Date) => new Date(clock.now().getTime() + time.getTime() - now().getTime());
+  /** The other way round: a moment by the phone's own clock, which it noted just now. */
+  const fromPhone = (time: Date) => new Date(now().getTime() + time.getTime() - clock.now().getTime());
   return {
     now,
     byPhone,
+    fromPhone,
     wakeAt: (time: Date, listener: () => void) => clock.wakeAt(byPhone(time), listener),
   };
 }

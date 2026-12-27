@@ -46,6 +46,7 @@ export function useSession() {
     completeSet: runner.completeSet,
     skip: runner.skip,
     addToRest: runner.addToRest,
+    ready: runner.ready,
     pause: runner.pause,
     resume: runner.resume,
     reorder: runner.reorder,
@@ -68,7 +69,13 @@ export function useSession() {
   };
 }
 
-/** The time by the Session's own clock, in milliseconds. Follows every second, and every beep. */
+/** How the run going on is being measured. Follows every reading. */
+export function useRun() {
+  useSessionTime();
+  return useRunner().run();
+}
+
+/** The time by the Session's own clock, in milliseconds. Follows every second, beep and GPS reading. */
 export function useSessionTime() {
   const { clock } = usePhone();
   const runner = useRunner();

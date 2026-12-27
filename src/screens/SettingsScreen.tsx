@@ -1,7 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { restLength } from '../amounts/amounts';
 import type { Screens } from '../App';
@@ -16,31 +15,16 @@ import { dayOf } from '../plan/day';
 import type { Units } from '../settings/settings';
 import { useSettings } from '../settings/useSettings';
 import { ruleOn, withRuleFrom } from '../streak/streak';
-import { LockedPhoneTestScreen } from './LockedPhoneTestScreen';
 
 /** Each subject is its own section component. A new one only has to be added to the list here. */
 export function SettingsScreen() {
   const { appVersion } = usePhone();
-  const colors = useColors();
-  const [isTesting, setIsTesting] = useState(false);
-
-  if (isTesting) return <LockedPhoneTestScreen onClose={() => setIsTesting(false)} />;
   return (
     <TabScreen title="Settings" subtitle={`Version ${appVersion}`}>
       <UnitSettings />
       <WeekSettings />
       <RestSettings />
       <StreakSettings />
-      {/* TEMPORARY (ticket #3) */}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setIsTesting(true)}
-        style={[styles.test, { backgroundColor: colors.softGround }]}
-      >
-        <Words size={16} weight="bold">
-          Locked-phone test
-        </Words>
-      </Pressable>
     </TabScreen>
   );
 }
@@ -178,5 +162,4 @@ function OneOf<Value extends string | number>({ label, options, chosen, onChoose
 const styles = StyleSheet.create({
   note: { marginLeft: 4, marginBottom: 8, lineHeight: 21 },
   underChoices: { marginTop: 12 },
-  test: { minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });

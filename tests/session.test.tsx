@@ -79,6 +79,7 @@ test('a Workout is guided from the starting countdown to the end, and is saved',
         category: 'Chest',
         target: { type: 'reps', amount: 10, sets: 2, weight: 9.0718474 },
         restBetweenSets: 30,
+        gps: false,
         result: { sets: [{ reps: 10 }, { reps: 10 }], weight: 9.0718474 },
         skipped: false,
       },
@@ -224,6 +225,27 @@ describe('With the phone locked', () => {
     await passTime(phone, 34);
     expect(phone.heard.at(-1)).toBe('09:02:18 exerciseComplete');
     expect(saved(phone).sessionInProgress.items[0].result.sets).toEqual([{ time: 60 }]);
+  });
+
+  test('twenty minutes run to the second, with music left alone until the last three', async () => {
+    const { phone } = await start([exercise(1, 2, { type: 'time', amount: 1200 }), PUSH_UPS]);
+    phone.lock();
+    await passTime(phone, 3 + 1196);
+    expect(phone.heard).toHaveLength(3); // The starting countdown
+    await passTime(phone, 60);
+    expect(phone.heard.slice(3)).toEqual([
+      '09:20:00 countdown', '09:20:01 countdown', '09:20:02 countdown', '09:20:03 exerciseComplete',
+    ]);
+  });
+
+  test('a beep that would mark the wrong moment is left out, and the rest stay on time', async () => {
+    const { phone } = await start([PLANK], { stopsLockedApps: true });
+    await passTime(phone, 4);
+    phone.lock();
+    await passTime(phone, 56.8);
+    await unlock(phone); // 0.8 seconds too late for the first beep
+    await passTime(phone, 3);
+    expect(phone.heard.slice(3)).toEqual(['09:01:01 countdown', '09:01:02 countdown', '09:01:03 workoutComplete']);
   });
 
   test('it works without notification access', async () => {

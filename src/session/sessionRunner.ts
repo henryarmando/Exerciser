@@ -1,9 +1,12 @@
+import { amountsIn } from '../amounts/amounts';
 import type { SavedDataStore } from '../data/SavedDataContext';
 import type { LockedNotification, Phone, RunningWhileLocked, SoundName } from '../phone/Phone';
 import { dayOf, type Day } from '../plan/day';
 import { startCountdown } from './countdown';
+import { startRunMeter, type Measured, type RunMeter, type Signal } from './runMeter';
 import {
-  addToRest, advance, begin, completeSet, correct, endEarly, interrupted, isInProgress, partEndsAt, pause, reorder, resume, skip, withSession,
+  addToRest, advance, begin, completeSet, correct, endEarly, finishAtTarget, interrupted, isInProgress, needsGps, partEndsAt,
+  pause, ready, reorder, resume, runUnderWay, skip, withSession,
   type Change, type Correction, type Ended, type Session, type SessionInProgress, type SessionItem,
 } from './session';
 import { steadyClock } from './steadyClock';
@@ -41,6 +44,9 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
   let movedAt = -Infinity;
   let tappedAt = -Infinity;
   let allowScreenOff = () => {};
+  let canMeasure = false;
+  /** Runs only while GPS is measuring a run, so location is never read at any other time. */
+  let meter: RunMeter | null = null;
   const listeners = new Set<() => void>();
 
   const now = () => clock.now().getTime();
@@ -48,7 +54,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
   /** Everything the Session does goes through here, after catching up with any timer that has ended. */
   function change(transition: (current: SessionInProgress) => Change) {
     if (!session) return;
-    const caughtUp = advance(session, now());
+    const caughtUp = advance(withMeasured(session), now());
     const before = session.part;
     const changed = isInProgress(caughtUp.session) ? transition(caughtUp.session) : caughtUp;
     // Whoever taps a button knows, so only for timers, and to celebrate the end
@@ -68,7 +74,15 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
   const record = (over: Session) =>
     saved.save({ sessions: withSession(saved.current().sessions, over), sessionInProgress: null });
 
-  function carryOnWith(changed: SessionInProgress) {
+  /** The same Session if nothing new was measured. */
+  function withMeasured(current: SessionInProgress, measured: Measured | undefined = meter?.measured()) {
+    const { covered, hadPoorSignal } = current;
+    if (!measured || (measured.covered === covered && measured.hadPoorSignal === hadPoorSignal)) return current;
+    return { ...current, ...measured };
+  }
+
+  function carryOnWith(updated: SessionInProgress) {
+    const changed = measuring(updated);
     if (changed !== session) running?.update(notificationFor(changed));
     session = changed;
     countDownTo(partEndsAt(changed));
@@ -76,6 +90,36 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     cancelNextSave();
     cancelNextSave =
       changed.pausedAt === null ? clock.wakeAt(new Date(now() + SAVE_EVERY), catchUp) : () => {};
+  }
+
+  /** Starts or stops GPS if this calls for it. */
+  function measuring(changed: SessionInProgress) {
+    const isSameSet =
+      session?.part.kind === 'exercise' && changed.part.kind === 'exercise' &&
+      session.part.item === changed.part.item && session.part.set === changed.part.set;
+    const wanted = runUnderWay(changed);
+    const run = canMeasure ? wanted : null;
+    let updated = changed;
+    if (meter && (!run || !isSameSet)) {
+      const measured = meter.stop();
+      meter = null;
+      if (isSameSet) updated = withMeasured(changed, measured);
+    }
+    if (run && !meter) {
+      meter = startRunMeter(phone, clock, updated, onReading);
+      canMeasure = meter !== null;
+    }
+    // Access was given at first, and later refused
+    const isPartlyMeasured = wanted && !meter && updated.covered > 0 && !updated.hadPoorSignal;
+    return isPartlyMeasured ? { ...updated, hadPoorSignal: true } : updated;
+  }
+
+  function onReading() {
+    if (session && finishAtTarget(withMeasured(session), now()).part !== session.part) {
+      change((current) => ({ session: finishAtTarget(current, now()), ended: null }));
+    } else {
+      listeners.forEach((listener) => listener());
+    }
   }
 
   /** Moves on if a timer has ended, and saves either way. */
@@ -103,8 +147,9 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     const { part, partStartedAt, pausedAt } = current;
     const name = nameOf(current, part);
     const endsAt = partEndsAt(current);
-    const text = progressOf(current);
+    const text = textFor(current);
     if (pausedAt !== null) return { title: `${name}, paused`, text, clock: null };
+    if (part.kind === 'held') return { title: name, text, clock: null };
     return {
       title: name,
       text,
@@ -115,7 +160,16 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     };
   }
 
+  /** Also how far a run is, for whoever looks at the locked phone. */
+  function textFor(current: SessionInProgress) {
+    if (!meter) return progressOf(current);
+    const { distanceSoFar } = amountsIn(saved.current().settings.units);
+    return `${distanceSoFar(current.covered)} so far`;
+  }
+
   function stop() {
+    meter?.stop();
+    meter = null;
     countDownTo(null);
     cancelNextSave();
     allowScreenOff();
@@ -129,12 +183,14 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     if (session || isStarting) return false;
     isStarting = true;
     try {
+      // Android has to know from the start whether a Session will use location
+      canMeasure = needsGps(prepare()) && (await phone.location.requestAccess());
       await phone.whileLocked.requestNotificationAccess();
       clock = steadyClock(phone.clock);
       const launched = prepare();
       movedAt = tappedAt = now();
       try {
-        running = phone.whileLocked.start({ ...notificationFor(launched), usesLocation: false });
+        running = phone.whileLocked.start({ ...notificationFor(launched), usesLocation: canMeasure });
       } catch {
         return false; // The phone was locked while Android asked about notifications
       }
@@ -159,7 +215,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
 
   /** A change of the Session on screen, unless a timer has moved it on since: then the user meant something else. */
   function changeSeen(seen: SessionInProgress, transition: (current: SessionInProgress) => Change) {
-    change((current) => (current === seen ? transition(current) : { session: current, ended: null }));
+    change((current) => (current.part === seen.part ? transition(current) : { session: current, ended: null }));
     tappedAt = now();
   }
 
@@ -176,6 +232,11 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     },
     /** The time by the Session's own clock, in milliseconds. */
     now,
+    /** How the run going on is being measured. This changes far more often than `current`. */
+    run: (): { covered: number; signal: Signal } => ({
+      covered: meter?.measured().covered ?? session?.covered ?? 0,
+      signal: canMeasure ? (meter?.signal() ?? 'good') : 'none',
+    }),
     /** One the app was closed on, paused. The user has yet to say what to do with it. */
     waiting: () => waiting,
     /** Goes on with the one that is waiting, still paused. */
@@ -191,6 +252,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     completeSet: (seen: SessionInProgress) => changeSeen(seen, (current) => completeSet(current, now())),
     skip: (seen: SessionInProgress) => changeSeen(seen, (current) => skip(current, now())),
     addToRest: () => adjust(addToRest),
+    ready: (seen: SessionInProgress) => changeSeen(seen, (current) => ready(current, now())),
     pause() {
       adjust((current) => pause(current, now()));
       tappedAt = now();

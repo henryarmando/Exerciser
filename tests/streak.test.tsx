@@ -313,7 +313,7 @@ test('an update from the version before Streaks keeps the settings, and starts w
   showsStreak('Streak: 1 workout day');
   await changeRule('Every day');
   expect(saved(phone)).toMatchObject({
-    version: 8,
+    version: 9,
     settings: {
       units: { distance: 'kilometres', weight: 'pounds' },
       weekStart: 0,

@@ -8,22 +8,28 @@ const FASTEST = 12;
 const STILL = 0.5;
 /** Setting off takes a clearer sign than staying in motion, so drift doesn't flicker between the two. */
 const SETTING_OFF = 0.7;
-/**
- * Some phones report no speed while their user is walking. Getting this many metres away
- * within this many seconds, and well beyond the accuracy, counts as moving all the same.
- */
-const CLEARLY_MOVED = 6;
-const CLEARLY_MOVED_WITHIN = 10;
 /** Seconds over which speed is averaged, so one odd reading doesn't look like walking. */
 const SPEED_MEMORY = 3;
-/** Distance is settled in straight steps of at least this many metres, so small wobbles don't add up. */
+/**
+ * Some phones report no speed, or far too little, while their user is walking. The way covered is
+ * never shorter than a straight line, so once this many metres of a line are missing by speed, and
+ * well beyond the accuracy, speed is wrong.
+ */
+const CLEARLY_MISSING = 14;
+/** The least share of the line that must be missing, because errors grow along with it. */
+const MISSING_SHARE = 0.2;
+/** In seconds. */
+const LOOK_BACK = 60;
+/** For a stretch without speed of at most this many seconds, less is needed to tell that the user went on. */
+const SHORT_STRETCH = 20;
+/** This many metres, and at the pace of a walk. */
+const WENT_ON = 4;
+/** Distance is settled in steps of at least this many metres, so small wobbles don't add up. */
 const STEP = 10;
 /** On stopping, a last part of a step is a wobble if it is shorter than this, or than half the accuracy. */
 const SHORTEST_LAST_STEP = 3;
-/** Without a reported speed, only a longer step can be told apart from drift. */
-const STEP_WITHOUT_SPEED = 25;
-/** How quickly the smoothed position lets go of older readings. In metres a second. */
-const AGILITY = 4;
+/** How far the phone may have gone since the last reading, if speed doesn't say more. In metres a second. */
+const AGILITY = 2;
 /** Seconds without a usable reading before the signal counts as lost. */
 const SIGNAL_LOST = 10;
 /** This many "impossible" readings in a row that agree mean the earlier position was the wrong one. */
@@ -39,98 +45,180 @@ interface Position {
   time: number;
 }
 
+/** A smoothed position on the way. */
+interface Place extends Position {
+  /** The metres covered up to there going by speed alone, even where that was wrong. */
+  bySpeed: number;
+  /** The metres counted up to there. */
+  counted: number;
+}
+
 /**
- * Adds up distance from GPS readings. It drops inaccurate and impossible ones, smooths
- * the rest, and ignores the drift of a phone that is standing still. A gap in the signal
- * is bridged with a straight line.
+ * Adds up distance from GPS readings. It drops inaccurate and impossible ones, and ignores the
+ * drift of a phone that is standing still.
+ *
+ * Positions swing from side to side by a few metres, so a line through them is longer than the
+ * way really covered. The speed that GPS measures hardly has that error, so distance follows speed.
+ * Positions tell whether that speed can be right, and take over where it isn't. A gap in the
+ * signal is bridged with a straight line.
  */
 export class DistanceMeter {
   /** In metres. It follows every reading, and never goes down. */
-  metres = 0;
-  used = 0;
-  dropped = 0;
-  /** How often it gave up on its earlier position, which leaves out the way between the two. */
-  restarts = 0;
-  /** The longest time between two usable readings, in seconds. */
-  longestGap = 0;
+  metres: number;
 
-  private smoothed: Position | null = null;
-  /** The distance up to `counted`. Beyond that it is still a straight line that may change. */
-  private settled = 0;
-  private settledAt = -Infinity;
-  private counted: Position | null = null;
+  /** The distance up to `from`. What came after it may still change. */
+  private settled: number;
+  private from: Place | null = null;
+  private here: Place | null = null;
   private isMoving = false;
-  /** Smoothed positions of the last few seconds, oldest first. */
-  private recent: Position[] = [];
+  private stoppedAt = -Infinity;
+  /** Where the phone last said that it was moving. */
+  private lastWithSpeed: Place | null = null;
+  /** Whether speed is wrong at the moment, so that positions have to do. */
+  private doubtsSpeed = false;
+  /** Whether the signal was lost since `from`. */
+  private isBridging = false;
+  /** The last few seconds, oldest first. */
+  private recent: Place[] = [];
   private rejected: Position[] = [];
+
+  /** Goes on from the metres covered before, if any. */
+  constructor(metres = 0) {
+    this.metres = metres;
+    this.settled = metres;
+  }
 
   add(reading: LocationReading) {
     const { accuracy, speed } = reading;
     const time = reading.time.getTime();
-    if (accuracy === null || accuracy > WORST_ACCURACY || (speed ?? 0) > FASTEST) return this.drop();
+    if (accuracy === null || accuracy > WORST_ACCURACY || (speed ?? 0) > FASTEST) return;
     // A phone never has perfect accuracy, and dividing by it must stay safe.
     const position: Position = { ...reading, accuracy: Math.max(accuracy, 1), time };
 
-    if (!this.smoothed || !this.counted) return this.restartFrom(position);
-    const seconds = (time - this.smoothed.time) / 1000;
-    if (seconds <= 0) return this.drop();
+    if (!this.here) return this.startFrom(position);
+    const seconds = (time - this.here.time) / 1000;
+    if (seconds <= 0) return;
 
-    const jump = metresBetween(this.smoothed, position) - this.smoothed.accuracy - position.accuracy;
+    const jump = metresBetween(this.here, position) - this.here.accuracy - position.accuracy;
     if (jump > FASTEST * seconds) return this.reject(position);
     this.rejected = [];
-    this.used++;
-    this.longestGap = Math.max(this.longestGap, seconds);
-    this.smoothed = smooth(this.smoothed, position, seconds);
 
-    const signalWasLost = seconds > SIGNAL_LOST;
-    this.recent = [...this.recent.filter((past) => time - past.time <= CLEARLY_MOVED_WITHIN * 1000), this.smoothed];
-
-    const seemsStill = this.smoothed.speed !== null && this.smoothed.speed < (this.isMoving ? STILL : SETTING_OFF);
-    const clearlyMoved =
-      metresBetween(this.recent[0], this.smoothed) >= Math.max(CLEARLY_MOVED, 2 * position.accuracy);
-    const isStill = seemsStill && !clearlyMoved;
-    // Include the steps it took to notice, but nothing that is settled already
-    if (seemsStill && clearlyMoved && !this.isMoving) {
-      this.counted = this.recent.find((past) => past.time >= this.settledAt) ?? this.smoothed;
+    if (seconds > SIGNAL_LOST) this.beginBridge();
+    const { bySpeed } = this.here;
+    // What was known before a gap says little about where the phone is after it
+    const smoothed = this.isBridging && seconds > SIGNAL_LOST ? position : smooth(this.here, position, seconds);
+    this.here = { ...smoothed, bySpeed, counted: 0 };
+    if (speed !== null && speed >= STILL) {
+      this.here.bySpeed += this.wayWithoutSpeed() || speed * seconds;
+      this.lastWithSpeed = this.here;
     }
-
-    const step = metresBetween(this.counted, this.smoothed);
-    if (isStill && !signalWasLost) {
-      // Settle what was walked before stopping, then follow the drift without counting it.
-      const wasMoving = this.isMoving;
-      this.isMoving = false;
-      if (wasMoving && step >= Math.max(SHORTEST_LAST_STEP, accuracy / 2)) this.settle(step);
-      else this.counted = this.smoothed;
-      return;
-    }
-
-    const needed = signalWasLost
-      ? STEP + this.counted.accuracy + position.accuracy
-      : Math.max(speed === null ? STEP_WITHOUT_SPEED : STEP, accuracy);
-    if (step >= needed) this.settle(step);
-    // Without a speed or a steady signal, a part of a step can't be told apart from drift.
-    else if (speed !== null && !signalWasLost) this.metres = Math.max(this.metres, this.settled + step);
-    this.isMoving = !isStill;
+    if (this.isBridging) this.bridge(position.accuracy);
+    else this.follow(position.accuracy);
+    this.here.counted = this.settled + (this.isMoving ? this.step() : 0);
+    this.metres = Math.max(this.metres, this.here.counted);
   }
 
-  private settle(step: number) {
-    this.settled += step;
-    this.metres = Math.max(this.metres, this.settled);
-    this.counted = this.smoothed;
-    this.settledAt = this.smoothed?.time ?? this.settledAt;
+  /** Stops here. Where the next reading is doesn't matter: the way there isn't counted. */
+  breakOff() {
+    if (this.isMoving) this.settle();
+    this.here = null;
+    this.rejected = [];
   }
 
   /** Whether distance is being measured properly right now. */
   hasSignal(now: Date) {
-    return this.smoothed !== null && now.getTime() - this.smoothed.time <= SIGNAL_LOST * 1000;
+    return this.here !== null && now.getTime() - this.here.time <= SIGNAL_LOST * 1000;
   }
 
-  private drop() {
-    this.dropped++;
+  /** The way since the phone last reported speed, if it was silent for a moment while the user went on. */
+  private wayWithoutSpeed() {
+    const from = this.lastWithSpeed;
+    const here = this.here!;
+    if (!from || this.isBridging) return 0;
+    const seconds = (here.time - from.time) / 1000;
+    const way = metresBetween(from, here);
+    const wentOn = way >= Math.max(WENT_ON, here.accuracy) && way >= SETTING_OFF * seconds;
+    return wentOn && seconds > 2 && seconds <= SHORT_STRETCH ? way : 0;
+  }
+
+  private follow(accuracy: number) {
+    const here = this.here!;
+    this.recent = [...this.recent.filter((past) => here.time - past.time <= LOOK_BACK * 1000), here];
+    const clearly = Math.max(CLEARLY_MISSING, 2 * accuracy);
+    const isMissing = (metres: number) => (past: Place) => {
+      const line = metresBetween(past, here);
+      const isWalked = line >= (STILL * (here.time - past.time)) / 1000;
+      return isWalked && line - (here.bySpeed - past.bySpeed) >= Math.max(metres, MISSING_SHARE * line);
+    };
+
+    if (this.doubtsSpeed) {
+      if (!this.recent.some(isMissing(clearly / 2))) {
+        this.settle();
+        this.doubtsSpeed = false;
+      }
+    } else {
+      const past = this.recent.find(isMissing(clearly));
+      if (past) {
+        // Include the steps it took to notice
+        this.settled = Math.max(this.settled, past.counted + metresBetween(past, here));
+        this.from = here;
+        this.doubtsSpeed = true;
+      }
+    }
+
+    const wasMoving = this.isMoving;
+    const seemsStill = here.speed === null || here.speed < (wasMoving ? STILL : SETTING_OFF);
+    this.isMoving = this.doubtsSpeed || !seemsStill;
+    if (!this.isMoving) this.standStill(wasMoving);
+    else if (!wasMoving) this.setOff();
+    else if (this.step() >= Math.max(STEP, accuracy)) this.settle();
+  }
+
+  /** Settles what was walked before stopping, then follows the drift without counting it. */
+  private standStill(wasMoving: boolean) {
+    if (wasMoving) {
+      if (this.step() >= Math.max(SHORTEST_LAST_STEP, this.here!.accuracy / 2)) this.settled += this.step();
+      this.stoppedAt = this.here!.time;
+    }
+    this.from = this.here;
+  }
+
+  /** It takes a moment to notice, so this includes the first steps. */
+  private setOff() {
+    if (this.doubtsSpeed) return;
+    const { time } = this.here!;
+    this.from = this.recent.find((past) => past.time >= Math.max(this.stoppedAt, time - SPEED_MEMORY * 1000))!;
+  }
+
+  /** The metres since `from`. */
+  private step() {
+    const from = this.from!;
+    const here = this.here!;
+    return this.doubtsSpeed ? metresBetween(from, here) : here.bySpeed - from.bySpeed;
+  }
+
+  private settle() {
+    this.settled += this.step();
+    this.from = this.here;
+  }
+
+  private beginBridge() {
+    if (this.isMoving) this.settle();
+    this.from = this.here;
+    this.isMoving = false;
+    this.doubtsSpeed = false;
+    this.isBridging = true;
+  }
+
+  private bridge(accuracy: number) {
+    const way = metresBetween(this.from!, this.here!);
+    // Less than this can't be told apart from drift, so wait for a longer way
+    if (way < STEP + this.from!.accuracy + accuracy) return;
+    this.settled += way;
+    this.goOnFrom(this.here!);
   }
 
   private reject(position: Position) {
-    this.dropped++;
     const previous = this.rejected.at(-1);
     const agrees =
       previous !== undefined &&
@@ -138,24 +226,31 @@ export class DistanceMeter {
         (FASTEST * (position.time - previous.time)) / 1000;
     this.rejected = agrees ? [...this.rejected, position] : [position];
     if (this.rejected.length >= AGREEING) {
-      this.restarts++;
-      this.restartFrom(position);
+      this.breakOff();
+      this.startFrom(position);
     }
   }
 
-  private restartFrom(position: Position) {
-    this.used++;
+  private startFrom(position: Position) {
     this.rejected = [];
-    this.smoothed = position;
-    this.counted = position;
-    this.recent = [position];
+    this.goOnFrom({ ...position, bySpeed: 0, counted: this.settled });
+  }
+
+  private goOnFrom(place: Place) {
+    this.here = place;
+    this.from = place;
+    this.recent = [place];
+    this.lastWithSpeed = place;
+    this.stoppedAt = place.time;
     this.isMoving = false;
+    this.doubtsSpeed = false;
+    this.isBridging = false;
   }
 }
 
 /** A Kalman filter: accurate readings move the position more, and so does time passing. */
 function smooth(from: Position, to: Position, seconds: number): Position {
-  const doubt = from.accuracy ** 2 + seconds * AGILITY ** 2;
+  const doubt = from.accuracy ** 2 + seconds * Math.max(AGILITY, 2 * (to.speed ?? 0)) ** 2;
   const trust = doubt / (doubt + to.accuracy ** 2);
   return {
     latitude: from.latitude + trust * (to.latitude - from.latitude),

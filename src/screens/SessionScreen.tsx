@@ -18,7 +18,7 @@ import {
   hasFinishedExercise, hasResults, isFinished, latestExercise, partAfter, reorderable, secondsLeft,
   type Part, type Session, type SessionExercise, type SessionInProgress,
 } from '../session/session';
-import { useSession, useSessionTime } from '../session/SessionContext';
+import { useRun, useSession, useSessionTime } from '../session/SessionContext';
 import { countExercises, midSentence, nameOf, progressOf } from '../session/words';
 
 /** Guides the user through a Session. It goes on when they leave this screen. */
@@ -78,7 +78,7 @@ interface InProgressProps {
 }
 
 function InProgress({ session, onReorder, onCorrect, onEndEarly }: InProgressProps) {
-  const { completeSet, skip, addToRest, pause, resume, unlessDoubleTap, unlessJustMoved } = useSession();
+  const { completeSet, skip, addToRest, ready, pause, resume, unlessDoubleTap, unlessJustMoved } = useSession();
   const now = useSessionTime();
   const { items, part, pausedAt } = session;
   const isPaused = pausedAt !== null;
@@ -86,19 +86,29 @@ function InProgress({ session, onReorder, onCorrect, onEndEarly }: InProgressPro
   const left = secondsLeft(session, now);
   const isLastSet = item?.kind === 'exercise' && part.kind === 'exercise' && part.set + 1 === item.target.sets;
   const latest = latestExercise(session);
+  const isHeld = part.kind === 'held';
+  const run = part.kind === 'exercise' && item?.kind === 'exercise' && item.gps ? item : null;
+  const restIsNext = isHeld && partAfter(session, part)?.kind === 'rest';
 
   return (
     <Page>
       <Heading title={nameOf(session, part)} subtitle={progressOf(session)} />
-      {left !== null ? (
+      {isHeld && item?.kind === 'exercise' ? (
+        <ResultDial item={item} isPaused={isPaused} />
+      ) : run?.target.type === 'distance' ? (
+        <RunDial target={run.target.amount} elapsed={((pausedAt ?? now) - session.partStartedAt) / 1000} left={left} isPaused={isPaused} />
+      ) : left !== null ? (
         <TimerDial part={part} left={left} isPaused={isPaused} />
       ) : (
         item?.kind === 'exercise' && <AmountDial target={item.target} isPaused={isPaused} />
       )}
+      {run && <RunNote run={run} isPaused={isPaused} />}
       <ComingUp session={session} />
       <View style={styles.buttons}>
         {isPaused ? (
           <MainButton label="Resume" onPress={unlessDoubleTap(resume)} />
+        ) : isHeld ? (
+          <MainButton label="I'm ready" onPress={unlessJustMoved(() => ready(session))} />
         ) : left === null ? (
           <MainButton
             label={isLastSet ? 'Complete exercise' : 'Complete set'}
@@ -110,9 +120,9 @@ function InProgress({ session, onReorder, onCorrect, onEndEarly }: InProgressPro
         <View style={styles.smallButtons}>
           {left === null && !isPaused && <SmallButton label="Pause" onPress={unlessDoubleTap(pause)} />}
           {part.kind === 'rest' && <SmallButton label="+15 s" spoken="Add 15 seconds" onPress={addToRest} />}
-          {part.kind !== 'countdown' && (
+          {part.kind !== 'countdown' && (!isHeld || restIsNext) && (
             <SmallButton
-              label={part.kind === 'rest' ? 'Skip rest' : 'Skip'}
+              label={part.kind === 'rest' || isHeld ? 'Skip rest' : 'Skip'}
               onPress={unlessJustMoved(() => skip(session))}
             />
           )}
@@ -176,6 +186,97 @@ function AmountDial({ target, isPaused }: { target: Target; isPaused: boolean })
   );
 }
 
+interface RunDialProps {
+  /** In metres. */
+  target: number;
+  /** In seconds. */
+  elapsed: number;
+  /** Seconds left of the final countdown, once the Target is reached. */
+  left: number | null;
+  isPaused: boolean;
+}
+
+function RunDial({ target, elapsed, left, isPaused }: RunDialProps) {
+  const { amountInCircle, distanceSoFar, distanceToGo } = useAmounts();
+  const { covered, signal } = useRun();
+  // Without a measurement there is only the Target to show
+  if (signal === 'none') {
+    const { number, unit } = amountInCircle({ type: 'distance', amount: target });
+    return (
+      <Dial
+        left={1}
+        secondsLeft={null}
+        digits={number}
+        spoken={`${number} ${unit} to do`}
+        caption={isPaused ? 'Paused' : `${unit}, ${onTimer(Math.floor(elapsed))} so far`}
+      />
+    );
+  }
+  const soFar = distanceSoFar(covered);
+  const [number, unit] = soFar.split(' ');
+  const toGo = left === null ? `${distanceToGo(target, covered)} to go` : `Done in ${Math.ceil(left)}`;
+  return (
+    <Dial
+      left={Math.max(0, 1 - covered / target)}
+      secondsLeft={null}
+      digits={number}
+      spoken={`${soFar} covered`}
+      caption={isPaused ? 'Paused' : `${unit} in ${onTimer(Math.floor(elapsed))}`}
+      detail={toGo}
+    />
+  );
+}
+
+/** How a run went, while the Session waits for the user to come back from it. */
+function ResultDial({ item, isPaused }: { item: SessionExercise; isPaused: boolean }) {
+  const { amountInCircle, amountInWords } = useAmounts();
+  const { sets, mayBeOff } = item.result;
+  const { distance, time } = sets.at(-1) ?? {};
+  const type = distance ? 'distance' : 'time';
+  const amount = distance ?? time ?? 0;
+  const { number, unit } = amountInCircle({ type, amount });
+  return (
+    <Dial
+      left={0}
+      secondsLeft={null}
+      digits={number}
+      spoken={amountInWords({ type, amount }) || 'Nothing done'}
+      caption={isPaused ? 'Paused' : distance && time ? `${unit} in ${onTimer(time)}` : unit}
+      detail={mayBeOff && MAY_BE_OFF}
+    />
+  );
+}
+
+const MAY_BE_OFF = 'GPS was weak. Check the distance';
+
+/** What the user should know about how a run is measured, and how far a timed one is. Keeps its place when empty. */
+function RunNote({ run, isPaused }: { run: SessionExercise; isPaused: boolean }) {
+  const { distanceSoFar } = useAmounts();
+  const { covered, signal } = useRun();
+  const { timer } = useColors();
+  const isTimed = run.target.type === 'time';
+  const notes = {
+    none: isTimed
+      ? "Distance isn't measured, because Exerciser can't use your location."
+      : "Distance isn't measured, because Exerciser can't use your location. Tap the button when you're done.",
+    searching: 'Looking for GPS. Go outside, with Location turned on.',
+    poor: 'GPS signal is poor, so your distance may be off. You can correct it afterwards.',
+    good: '',
+  };
+  return (
+    <View style={styles.runNote}>
+      {isTimed && signal !== 'none' && (
+        <Words size={24} weight="bold" color={timer.text} style={styles.centered}>
+          {distanceSoFar(covered)} so far
+        </Words>
+      )}
+      <Words size={16} weight="semiBold" color={timer.text} accessibilityLiveRegion="polite" style={styles.centered}>
+        {isPaused ? '' : notes[signal]}
+      </Words>
+    </View>
+  );
+}
+
 interface DialProps {
   left: number;
   secondsLeft: number | null;
@@ -183,11 +284,13 @@ interface DialProps {
   /** The digits for a screen reader. */
   spoken: string;
   caption: string;
+  /** A second line under the caption. */
+  detail?: string;
   /** Sits behind, around the middle of the arc. */
   decoration?: ReactNode;
 }
 
-function Dial({ left, secondsLeft, digits, spoken, caption, decoration }: DialProps) {
+function Dial({ left, secondsLeft, digits, spoken, caption, detail, decoration }: DialProps) {
   const isShort = useIsShort();
   const { timer } = useColors();
   return (
@@ -207,6 +310,11 @@ function Dial({ left, secondsLeft, digits, spoken, caption, decoration }: DialPr
       <Words size={18} color={timer.text} accessibilityLiveRegion="polite" style={styles.centered}>
         {caption}
       </Words>
+      {detail && (
+        <Words size={20} weight="semiBold" color={timer.text} style={[styles.centered, styles.detail]}>
+          {detail}
+        </Words>
+      )}
     </View>
   );
 }
@@ -216,7 +324,9 @@ function ComingUp({ session }: { session: SessionInProgress }) {
   const { targetInPhrase } = useAmounts();
   const { timer } = useColors();
   const isShort = useIsShort();
-  const next = partAfter(session, session.part);
+  // The wait after a run is no surprise, so say what comes after it
+  const upcoming = partAfter(session, session.part);
+  const next = upcoming?.kind === 'held' ? partAfter(session, upcoming) : upcoming;
   const afterNext = next && partAfter(session, next);
 
   /** "rest for 60 seconds", "squats, 3 sets of 15", "set 2 of 3" */
@@ -283,10 +393,11 @@ function WhatWasDone({ session, onCorrect }: Pick<DoneProps, 'session' | 'onCorr
   const { timer } = useColors();
 
   function resultInWords({ target, result, skipped }: SessionExercise) {
-    const { sets, weight } = result;
+    const { sets, weight, mayBeOff } = result;
     if (sets.length === 0) return skipped ? 'Skipped' : 'Not done';
-    const words = setsInWords(target.type, sets.map((set) => set[target.type] ?? 0), weight);
-    return sets.length < target.sets ? `${words}, ${sets.length} of ${target.sets} sets` : words;
+    const words = setsInWords(target.type, sets, weight);
+    const count = sets.length < target.sets ? `, ${sets.length} of ${target.sets} sets` : '';
+    return `${words}${count}${mayBeOff ? `. ${MAY_BE_OFF}` : ''}`;
   }
 
   return (
@@ -366,6 +477,8 @@ const styles = StyleSheet.create({
   digits: { marginTop: -78, lineHeight: 114, letterSpacing: -5 },
   steady: { fontVariant: ['tabular-nums'] }, // So they don't shift about as they count
   arcMiddle: { position: 'absolute', top: 165, left: 0, right: 0 }, // Where the arc's ends are
+  detail: { marginTop: 6 },
+  runNote: { minHeight: 42, marginTop: 10, gap: 6 },
   comingUp: { minHeight: 56, gap: 6 },
   buttons: { marginVertical: 'auto', paddingTop: 20, gap: 20 },
   results: { marginTop: 24, marginBottom: 16, gap: 10 },
