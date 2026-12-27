@@ -44,6 +44,10 @@ _Avoid_: Break, rest day
 **Any Time**:
 The state of a **Workout** that has no set time of day.
 
+**GPS run**:
+A **Workout Item** measured by distance or time for which GPS measures how far the user goes. It need not be running: a walk or a bike ride is one too.
+_Avoid_: Tracked run
+
 ### Doing
 
 **Session**:
@@ -53,6 +57,10 @@ _Avoid_: Workout (for the performed record), log
 **Result**:
 What the user actually achieved for a **Workout Item** in a **Session**, which may differ from its **Target**. An **Exercise** is finished once every **Set** of its **Target** was done, however much was achieved in each.
 _Avoid_: Actual, score
+
+**Held**:
+The state of a **Session** after a **GPS run**, until the user says they are back where they exercise. What follows starts then.
+_Avoid_: Paused, waiting
 
 **Skipped**:
 The state of a **Workout Item** the user passed over during a **Session** without doing any of it. It adds nothing to totals. An **Exercise** left partway keeps the **Sets** done and is not Skipped.

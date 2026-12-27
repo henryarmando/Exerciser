@@ -208,7 +208,7 @@ describe('Logging a day that is over', () => {
     await tap('Save');
     expect(valueOf('Duration, minutes')).toBe('27'); // Its own time, not a guess from the distance
     await tap('Save');
-    expect(button('Run, 5.25 kilometres with 2.5 kilograms')).toBeVisible();
+    expect(button('Run, 5.25 kilometres in 27 minutes with 2.5 kilograms')).toBeVisible();
     expect(saved(phone).sessions['2026-12-23'].items[0].result).toEqual({
       sets: [{ distance: 5250, time: 1620 }],
       weight: 2.5,
@@ -392,7 +392,7 @@ describe('A Hand-Logged Session', () => {
   test('deleted from a day without a plan, leaves nothing', async () => {
     const what = { sessions: { '2026-12-23': { ...session('2026-12-23', [pushUps(10)]) } } };
     const stored = JSON.parse(kept(what));
-    stored.version = 9;
+    stored.version = 10;
     stored.sessions['2026-12-23'].handLogged = true;
     const phone = fakePhone({ now: '2026-12-24T09:00', stored: JSON.stringify(stored) });
     await openApp(phone);
@@ -481,7 +481,7 @@ test('Sessions from the version before are kept, as done with the app', async ()
   await tap('Push-ups, 10 reps');
   await type('Number of reps', '9');
   await tap('Save');
-  expect(saved(phone).version).toBe(9);
+  expect(saved(phone).version).toBe(10);
   expect(saved(phone).sessions['2026-12-22']).toEqual({
     ...session('2026-12-22', [pushUps(9)]),
     handLogged: false,

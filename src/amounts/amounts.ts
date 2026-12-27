@@ -171,6 +171,39 @@ export function amountsIn(units: Units) {
 
   const weightInWords = (amount: number) => inWords(weight, amount);
 
+  /** Always with two decimals, so it changes steadily. Never says a distance is reached before it is. */
+  const hundredthsOf = (metres: number) => Math.floor((metres / distance.size) * 100 + 1e-6);
+  const distanceSoFar = (metres: number) => `${(hundredthsOf(metres) / 100).toFixed(2)} ${distance.many}`;
+
+  /** "10, 10, 8 reps", with everything that was measured of a run: "1.02 miles in 10 minutes 12 seconds" */
+  function setsInWords(type: TrackingType, sets: Partial<Record<TrackingType, number>>[], weight: number | null) {
+    const isRun = sets.some((set) => set.distance && set.time);
+    const words = isRun || sets.some((set) => !set[type]) ? eachInWords(sets) : amountsInWords(type, sets.map((set) => set[type]!));
+    return weight === null ? words : `${words} with ${weightInWords(weight)}`;
+  }
+
+  const eachInWords = (sets: Partial<Record<TrackingType, number>>[]) =>
+    sets
+      .map(({ reps, distance, time }) =>
+        [
+          reps && amountInWords({ type: 'reps', amount: reps }),
+          distance && amountInWords({ type: 'distance', amount: distance }),
+          time && amountInWords({ type: 'time', amount: time }),
+        ]
+          .filter(Boolean)
+          .join(' in '),
+      )
+      .join(', ');
+
+  function amountsInWords(type: TrackingType, amounts: number[]) {
+    const count = amounts.length;
+    const isSame = amounts.every((amount) => amount === amounts[0]);
+    const last = amountInWords({ type, amount: amounts[count - 1] });
+    const each = type === 'reps' ? String : (amount: number) => amountInWords({ type, amount });
+    if (isSame) return count === 1 ? last : `${count} sets of ${each(amounts[0])}`;
+    return [...amounts.slice(0, -1).map(each), last].join(', ');
+  }
+
   return {
     /** The unit of distance, such as a "mile", and how many metres it is. */
     distanceUnit: { name: distance.one, metres: distance.size },
@@ -178,6 +211,18 @@ export function amountsIn(units: Units) {
     totalInWords,
     weightInWords,
     textsFor,
+
+    /** What was done, Set by Set: "3 sets of 10", "10, 10, 8 reps", "1 minute, 45 seconds with 20 pounds" */
+    setsInWords,
+
+    /** "0.42 miles" */
+    distanceSoFar,
+
+    /** "0.58 miles", which with the distance so far always makes up the Target as it is shown. */
+    distanceToGo(target: number, covered: number) {
+      const left = covered >= target ? 0 : Number(countOf(distance, target)) - hundredthsOf(covered) / 100;
+      return plural(String(Number(Math.max(0, left).toFixed(2))), distance.one, distance.many);
+    },
 
     /** The large number and the small unit under it, such as "1:30" and "min". */
     amountInCircle({ type, amount }: Pick<Target, 'type' | 'amount'>): { number: string; unit: string } {
@@ -212,18 +257,6 @@ export function amountsIn(units: Units) {
       const each = type === 'reps' && sets > 1 ? String(amount) : amountInWords(target);
       const words = sets > 1 ? `${plural(sets, 'set')} of ${each}` : each;
       return target.weight === null ? words : `${words} with ${weightInWords(target.weight)}`;
-    },
-
-    /** What was done, Set by Set: "3 sets of 10", "10, 10, 8 reps", "1 minute, 45 seconds with 20 pounds" */
-    setsInWords(type: TrackingType, amounts: number[], weight: number | null) {
-      const count = amounts.length;
-      const isSame = amounts.every((amount) => amount === amounts[0]);
-      const last = amountInWords({ type, amount: amounts[count - 1] });
-      const each = type === 'reps' ? String : (amount: number) => amountInWords({ type, amount });
-      const words = isSame
-        ? count === 1 ? last : `${count} sets of ${each(amounts[0])}`
-        : [...amounts.slice(0, -1).map(each), last].join(', ');
-      return weight === null ? words : `${words} with ${weightInWords(weight)}`;
     },
 
     fieldsFor: (measure: Measure) => entries[measure].fields,
