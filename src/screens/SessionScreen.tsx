@@ -129,7 +129,13 @@ function InProgress({ session, onReorder, onCorrect, onEndEarly }: InProgressPro
             )}
             <SmallButton label="End early" onPress={onEndEarly} />
             {reorderable(session).length > 1 && <SmallButton label="Reorder" onPress={onReorder} />}
-            {latest && <SmallButton label={`Correct ${midSentence(latest.name)}`} onPress={() => onCorrect(latest)} />}
+            {latest && (
+              <SmallButton
+                label={latest.name.length > LONGEST_ON_BUTTON ? 'Correct last exercise' : `Correct ${midSentence(latest.name)}`}
+                spoken={`Correct ${midSentence(latest.name)}`}
+                onPress={() => onCorrect(latest)}
+              />
+            )}
           </View>
         </>
       }
@@ -494,6 +500,7 @@ function SmallButton({ label, spoken, onPress }: ButtonProps) {
 
 /** Text that is large already grows less here, because the time left must stay in sight above the buttons. */
 const LARGE_ENOUGH = 1.3;
+const LONGEST_ON_BUTTON = 20; // In letters, of an Exercise's name
 const ARC_ENDS = 165; // How far from its top the arc's ends are
 
 const styles = StyleSheet.create({
@@ -513,8 +520,8 @@ const styles = StyleSheet.create({
   result: { minHeight: 64, borderRadius: 32, paddingHorizontal: 24, paddingVertical: 10, justifyContent: 'center' },
   footer: { paddingHorizontal: 24, paddingTop: 12 },
   tightMain: { minHeight: 76, borderRadius: 38 },
-  main: { minHeight: 92, borderRadius: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
-  // Keeps its place when empty, so the main button never moves. Three fit side by side, and more wrap.
-  smallButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, minHeight: 56 },
-  small: { flexGrow: 1, minWidth: 92, maxWidth: '100%', minHeight: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  main: { minHeight: 92, borderRadius: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6 },
+  // Always as high as two rows, which hold them all unless text is large. So the main button stays where it was.
+  smallButtons: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', gap: 10, minHeight: 122 },
+  small: { flexGrow: 1, minWidth: 92, maxWidth: '100%', minHeight: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
 });

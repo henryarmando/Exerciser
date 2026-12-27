@@ -38,7 +38,7 @@ export function useRowSizes() {
       name: nameIn,
       exercise(name: string) {
         const { size, lines } = nameIn(name);
-        return Math.max(80, (lines * drawn(size) + drawn(DETAIL)) * LINE + 14);
+        return Math.max(80, (lines * drawn(size) + drawn(DETAIL)) * LINE + 18);
       },
       gap: (text: string) => Math.max(48, linesOf(text, drawn(GAP_TEXT), room) * drawn(GAP_TEXT) * LINE + 14),
     };

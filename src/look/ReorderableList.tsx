@@ -306,7 +306,7 @@ const Handle = memo(function Handle({ row, position, places, drag, onDrop }: Han
       <View
         aria-hidden
         importantForAccessibility="no-hide-descendants"
-        style={[styles.handle, row.handle === 'quiet' && { opacity: 0.8 }]}
+        style={[styles.handle, row.handle === 'quiet' && { opacity: 0.88 }]}
       >
         <View style={bar} />
         <View style={bar} />
