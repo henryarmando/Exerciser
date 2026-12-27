@@ -63,7 +63,7 @@ A **Session** the user entered afterwards instead of carrying it out with the ap
 _Avoid_: Manual workout
 
 **Ended Early**:
-A **Session** the user chose to stop before its last **Workout Item**. It still counts as a **Workout Day** if at least one **Exercise** was finished.
+A **Session** that stopped before its last **Workout Item**, because the user chose to or because the app closed and the user didn't carry on that day. It still counts as a **Workout Day** if at least one **Exercise** was finished.
 _Avoid_: Failed, cancelled, incomplete
 
 **Missed**:

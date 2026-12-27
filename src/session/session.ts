@@ -54,6 +54,11 @@ export interface SessionInProgress extends Omit<Session, 'duration' | 'endedEarl
   pausedFor: number;
 }
 
+/** As it is stored. The app may be closed at any moment, and this is how far it is known to have got. */
+export interface StoredSession extends SessionInProgress {
+  savedAt: number;
+}
+
 export type Part =
   | { kind: 'countdown'; seconds: number }
   /** Doing one Set. Without `seconds` it lasts until the user says it is done. */
@@ -71,6 +76,16 @@ export const hasFinishedExercise = ({ items }: Pick<Session, 'items'>) => items.
 /** Whether anything at all was done, if only one Set. */
 export const hasResults = ({ items }: Pick<Session, 'items'>) =>
   items.some((item) => item.kind === 'exercise' && item.result.sets.length > 0);
+
+const setsDone = ({ items }: Pick<Session, 'items'>) =>
+  items.reduce((total, item) => total + (item.kind === 'exercise' ? item.result.sets.length : 0), 0);
+
+/** Adds a Session to those of other days. If its day already has one in which as much was done, that one stays. */
+export function withSession(sessions: Record<Day, Session>, session: Session): Record<Day, Session> {
+  const existing = sessions[session.day];
+  const isWorthMore = existing && hasResults(existing) && setsDone(existing) >= setsDone(session);
+  return isWorthMore ? sessions : { ...sessions, [session.day]: session };
+}
 
 /** What came to an end: only a timer, or also the last Set of an Exercise, or also the whole Workout. */
 export type Ended = 'timer' | 'exercise' | 'workout';
@@ -211,6 +226,13 @@ export function resume(session: SessionInProgress, now: number): SessionInProgre
     partStartedAt: session.partStartedAt + paused,
   };
 }
+
+/**
+ * A Session the app was closed on, paused at the moment it was last saved. Nothing was heard or seen
+ * after that, so a timer that would have run out since has not. Resuming works by any later clock,
+ * even one that is behind, because only the time between two moments of the same clock ever counts.
+ */
+export const interrupted = ({ savedAt, ...session }: StoredSession): SessionInProgress => pause(session, savedAt);
 
 /** Null if the part has no timer, or it isn't running. */
 export function partEndsAt({ part, partStartedAt, pausedAt }: SessionInProgress) {

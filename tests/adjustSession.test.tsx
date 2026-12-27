@@ -516,16 +516,15 @@ describe('An update of the app', () => {
       }),
     });
     await openApp(phone);
-    shows("✓ Today's workout is done, in 1 minute 3 seconds.");
-    await tap('Set a time');
-    await tap('Save');
+    await tap('Carry on');
     expect(saved(phone)).toMatchObject({
-      version: 6,
+      version: 7,
       sessions: {
         [DAY]: { day: DAY, startedAt: began, duration: 63, endedEarly: null, items: [{ ...push, skipped: false }] },
       },
       sessionInProgress: {
         ...inProgress,
+        pausedAt: began + 13000,
         items: [{ ...push, skipped: false }, { id: 9, kind: 'rest', seconds: 30, skipped: false }],
       },
     });
