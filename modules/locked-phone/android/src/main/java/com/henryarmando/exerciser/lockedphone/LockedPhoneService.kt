@@ -36,12 +36,7 @@ class LockedPhoneService : Service() {
         location or health
       }
     }
-    val notification = notification(
-      intent?.getStringExtra(TITLE),
-      intent?.getStringExtra(TEXT),
-      intent?.getLongExtra(ENDS_AT, 0) ?: 0
-    )
-    ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+    ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(content), type)
 
     if (wakeLock == null) {
       // Without this the processor sleeps soon after the screen does, and timers stop.
@@ -65,7 +60,7 @@ class LockedPhoneService : Service() {
     super.onDestroy()
   }
 
-  private fun notification(title: String?, text: String?, endsAt: Long): Notification {
+  private fun notification(content: Content): Notification {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       // Many phones hide low-importance notifications on the lock screen, so this one has normal
       // importance with its sound and vibration removed.
@@ -83,8 +78,8 @@ class LockedPhoneService : Service() {
       PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
     return NotificationCompat.Builder(this, CHANNEL)
-      .setContentTitle(title)
-      .setContentText(text)
+      .setContentTitle(content.title)
+      .setContentText(content.text)
       .setSmallIcon(R.drawable.locked_phone_notification)
       .setColor(0xFFFF6A4D.toInt())
       .setContentIntent(openApp)
@@ -93,39 +88,53 @@ class LockedPhoneService : Service() {
       .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
       .setOngoing(true)
       .setOnlyAlertOnce(true)
-      // Android keeps this clock running by itself, down to the end or up from now.
-      .setShowWhen(true)
-      .setUsesChronometer(true)
-      .setChronometerCountDown(endsAt > 0)
-      .setWhen(if (endsAt > 0) endsAt else System.currentTimeMillis())
+      // Android keeps this clock running by itself.
+      .setShowWhen(content.clockAt != null)
+      .setUsesChronometer(content.clockAt != null)
+      .setChronometerCountDown(content.clockAt != null && content.countsDown)
+      .setWhen(content.clockAt ?: System.currentTimeMillis())
       .build()
   }
+
+  /** What the notification says. Its clock runs down to `clockAt` or up from it. Null shows none. */
+  class Content(val title: String, val text: String, val clockAt: Long?, val countsDown: Boolean)
 
   companion object {
     private const val CHANNEL = "workout-in-progress"
     private const val OLD_CHANNEL = "workout" // Used by 0.2.0. A channel's importance can't be raised later.
     private const val NOTIFICATION_ID = 1
-    private const val TITLE = "title"
-    private const val TEXT = "text"
     private const val WITH_LOCATION = "withLocation"
-    private const val ENDS_AT = "endsAt"
     private const val LONGEST_USE_MS = 6 * 60 * 60 * 1000L
 
     @Volatile
     private var wanted = false
+    val isWanted get() = wanted
     private var service: LockedPhoneService? = null // Main thread only
 
+    /** Kept here, so that a change made before the service has started isn't lost. */
+    @Volatile
+    private var content = Content("", "", null, false)
+
     /** Throws if the app isn't on screen, because Android only allows this from there. */
-    fun start(context: Context, title: String, text: String, withLocation: Boolean, endsAt: Long) {
+    fun start(context: Context, content: Content, withLocation: Boolean) {
+      this.content = content
       wanted = true
       ContextCompat.startForegroundService(
         context,
         Intent(context, LockedPhoneService::class.java)
-          .putExtra(TITLE, title)
-          .putExtra(TEXT, text)
           .putExtra(WITH_LOCATION, withLocation)
-          .putExtra(ENDS_AT, endsAt)
       )
+    }
+
+    /** Call on the main thread. Works from the background too, unlike `start`. */
+    fun update(content: Content) {
+      if (!wanted) return
+      this.content = content
+      service?.let {
+        // The same id, so this replaces the service's own notification
+        (it.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+          .notify(NOTIFICATION_ID, it.notification(content))
+      }
     }
 
     fun noLongerWanted() {

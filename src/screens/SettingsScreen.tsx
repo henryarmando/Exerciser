@@ -1,41 +1,145 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { StyleSheet } from 'react-native';
 
-import { EmptyState } from '../look/EmptyState';
+import { restLength } from '../amounts/amounts';
+import type { Screens } from '../App';
+import { OneOf } from '../look/Form';
+import { Section } from '../look/Section';
+import { SwitchRow, ValueRow } from '../look/SettingRows';
 import { TabScreen } from '../look/TabScreen';
 import { tints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
-import { usePhone } from '../phone/PhoneContext';
-import { LockedPhoneTestScreen } from './LockedPhoneTestScreen';
+import { usePhone, useToday } from '../phone/PhoneContext';
+import { dayOf } from '../plan/day';
+import type { Units } from '../settings/settings';
+import { useSettings } from '../settings/useSettings';
+import { ruleOn, withRuleFrom } from '../streak/streak';
+import { BackupSettings } from './BackupSettings';
+import { ReminderSettings } from './ReminderSettings';
 
+/** Each subject is its own section component. A new one only has to be added to the list here. */
 export function SettingsScreen() {
   const { appVersion } = usePhone();
-  const colors = useColors();
-  const [isTesting, setIsTesting] = useState(false);
-
-  if (isTesting) return <LockedPhoneTestScreen onClose={() => setIsTesting(false)} />;
   return (
     <TabScreen title="Settings" subtitle={`Version ${appVersion}`}>
-      <EmptyState
-        icon="settings"
-        tint={tints.abdomen}
-        title="Nothing to set up"
-        message="Exerciser follows your phone's dark mode and reduced motion. More choices will appear here."
-      />
-      {/* TEMPORARY (ticket #3) */}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setIsTesting(true)}
-        style={[styles.test, { backgroundColor: colors.softGround }]}
-      >
-        <Words size={16} weight="bold">
-          Locked-phone test
-        </Words>
-      </Pressable>
+      <UnitSettings />
+      <WeekSettings />
+      <RestSettings />
+      <StreakSettings />
+      <ReminderSettings />
+      <BackupSettings />
     </TabScreen>
   );
 }
 
+function UnitSettings() {
+  const { settings, change } = useSettings();
+  const { units } = settings;
+  const changeUnits = (changes: Partial<Units>) => change({ units: { ...units, ...changes } });
+  return (
+    <Section title="Units">
+      <OneOf
+        label="Distance"
+        tint={tints.chest}
+        options={[
+          { value: 'miles', name: 'Miles' },
+          { value: 'kilometres', name: 'Kilometres' },
+        ]}
+        chosen={units.distance}
+        onChoose={(distance) => changeUnits({ distance })}
+      />
+      <OneOf
+        label="Weight"
+        tint={tints.chest}
+        options={[
+          { value: 'pounds', name: 'Pounds' },
+          { value: 'kilograms', name: 'Kilograms' },
+        ]}
+        chosen={units.weight}
+        onChoose={(weight) => changeUnits({ weight })}
+      />
+    </Section>
+  );
+}
+
+function WeekSettings() {
+  const { settings, change } = useSettings();
+  return (
+    <Section title="Calendar">
+      <OneOf
+        label="First day of the week"
+        tint={tints.chest}
+        options={[
+          { value: 1, name: 'Monday' },
+          { value: 0, name: 'Sunday' },
+          { value: 6, name: 'Saturday' },
+        ]}
+        chosen={settings.weekStart}
+        onChoose={(weekStart) => change({ weekStart })}
+      />
+    </Section>
+  );
+}
+
+function RestSettings() {
+  const { navigate } = useNavigation<NativeStackNavigationProp<Screens>>();
+  const { settings, change } = useSettings();
+  const colors = useColors();
+  return (
+    <Section title="Rests">
+      <SwitchRow
+        label="Add rests automatically"
+        isOn={settings.automaticRests}
+        onChange={(automaticRests) => change({ automaticRests })}
+      />
+      <Words size={15} color={colors.quietText} style={styles.note}>
+        Puts a rest between exercises as you add them.
+      </Words>
+      <ValueRow
+        label="Rest length"
+        value={restLength(settings.defaultRest)}
+        hint="Opens it to change"
+        onPress={() => navigate('RestLength')}
+      />
+      <Words size={15} color={colors.quietText} style={styles.note}>
+        For new rests, between exercises and between sets. Rests you've already planned stay as they are.
+      </Words>
+    </Section>
+  );
+}
+
+function StreakSettings() {
+  const { settings, change } = useSettings();
+  const { clock } = usePhone();
+  const colors = useColors();
+  const { streakRules } = settings;
+  return (
+    <Section title="Streak">
+      <OneOf
+        label="Streak rule"
+        tint={tints.chest}
+        options={[
+          { value: 'every-other-day', name: 'Every other day' },
+          { value: 'every-day', name: 'Every day' },
+        ]}
+        chosen={ruleOn(streakRules, dayOf(useToday()))}
+        onChoose={(rule) => change({ streakRules: withRuleFrom(streakRules, dayOf(clock.now()), rule) })}
+      />
+      <Words size={15} color={colors.quietText} style={[styles.note, styles.underChoices]}>
+        Every other day: one day off is fine, but two in a row end your streak.
+      </Words>
+      <Words size={15} color={colors.quietText} style={styles.note}>
+        Every day: any day off ends your streak.
+      </Words>
+      <Words size={15} color={colors.quietText} style={styles.note}>
+        A day counts once you finish an exercise. A new rule starts today, and you keep the streak you've earned.
+      </Words>
+    </Section>
+  );
+}
+
 const styles = StyleSheet.create({
-  test: { minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  note: { marginLeft: 4, marginBottom: 8, lineHeight: 21 },
+  underChoices: { marginTop: 12 },
 });

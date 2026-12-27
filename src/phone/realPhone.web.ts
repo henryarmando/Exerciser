@@ -17,6 +17,7 @@ export const realPhone: Phone = {
   appVersion: version,
   clock: {
     ...clock,
+    steady: () => performance.now(),
     wakeAt(time, listener) {
       const timeout = setTimeout(listener, time.getTime() - Date.now());
       return () => clearTimeout(timeout);
@@ -32,6 +33,30 @@ export const realPhone: Phone = {
   vibration: { vibrate() {} },
   screen: { keepOn: () => () => {} },
   location: { requestAccess: async () => true, watch: () => () => {} },
-  whileLocked: { requestNotificationAccess: async () => true, start: () => () => {} },
-  shareText() {},
+  // `?blocked` in the address shows what Settings says when notifications are refused
+  notifications: {
+    requestAccess: async () => true,
+    isAllowed: () => !location.search.includes('blocked'),
+    async turnOn() {},
+  },
+  reminders: { replaceAll() {}, onOpen: () => () => {} },
+  whileLocked: { start: () => ({ update() {}, stop() {} }) },
+  backupFiles: {
+    async save(name, text) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      link.download = name;
+      link.click();
+      return 'saved';
+    },
+    open: () =>
+      new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.oncancel = () => resolve({ state: 'cancelled' });
+        input.onchange = async () => resolve({ state: 'opened', text: await input.files![0].text() });
+        input.click();
+      }),
+    wasSaveCutOff: () => false,
+  },
 };
