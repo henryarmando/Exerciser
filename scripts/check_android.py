@@ -1071,21 +1071,41 @@ def backup_no_space():
     wait_for("Start workout")
     check("A backup of 6 MB can be restored", True, f"{len(read_file('large.json'))} characters")
     sh(f"rm {DOWNLOADS}/large.json")
+    for attempt in range(1, 5):
+        save_without_space(attempt)
+    launch()
     tap("Settings")
+    save_backup()
+    wait_for("✓ Saved*", scroll=True)
+    check_file("With space again it is saved", file_name())
+
+
+def save_without_space(attempt):
+    print("Attempt", attempt)
+    launch()
+    tap("Settings")
+    pid = sh(f"pidof {APP}")
+    sh("logcat -c; logcat -b events -c")
     try:
         tap("Save a backup", scroll=True)
         to_downloads()
         fill_storage(leaving=3000)
         press_save()
-        found, _ = any_of("Not saved: there isn't*", "Not saved: something*", "Nothing was saved.", "✓ Saved*", "The file couldn't*", seconds=60, scroll=True)
-        picture("no-space")
-        check("It says that there isn't enough space", found == "Not saved: there isn't*", found)
-        check("No file remains", not files(), files())
+        time.sleep(8)
+        print("After SAVE:", in_front(), "process", pid, "now", sh(f"pidof {APP}"), "files", files())
+        stayed = any(APP in each for each in in_front())
+        check(f"The app is back after saving without space, {attempt}", stayed and sh(f"pidof {APP}") == pid, in_front())
+        if stayed:
+            found, _ = any_of("Not saved: there isn't*", "Not saved: something*", "Nothing was saved.", "✓ Saved*", "The file couldn't*", "Your last*", seconds=60, scroll=True)
+            check(f"It says that there isn't enough space, {attempt}", found == "Not saved: there isn't*", found)
+        else:
+            picture(f"gone-{attempt}")
+            print("EXITS", sh(f"dumpsys activity exit-info {APP} | head -40"))
+            print("EVENTS", sh("logcat -d -b events | grep -E 'am_kill|am_proc_died|am_finish|am_destroy|wm_finish|wm_destroy|am_crash|am_low|wm_task|force_stop' | tail -40"))
+            print("LOG", sh(f"logcat -d -v time | grep -iE '{APP}|{pid}|documentsui|lowmemory|storage|ENOSPC|No space' | tail -80"))
+        check(f"No file remains, {attempt}", not files(), files())
     finally:
         sh("rm -f /data/local/tmp/fill*")
-    save_backup()
-    wait_for("✓ Saved*", scroll=True)
-    check_file("With space again it is saved", file_name())
 
 
 def backup_without_activities():
@@ -1120,7 +1140,8 @@ def backup_without_activities():
 PARTS = {
     "gps": [smoke, gps_run, gps_refused, gps_without_fix],
     "reminders": [reminders, reminders_refused],
-    "backup": [backup, backup_cut_off, backup_no_space, backup_without_activities],
+    "backup": [backup, backup_cut_off, backup_without_activities],
+    "space": [backup_no_space],
     # The clock is the host's after a restart, so change it only after that
     "clock": [reminders_restart, reminders_time_zone, reminders_evening],
 }
