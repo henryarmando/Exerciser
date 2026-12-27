@@ -12,10 +12,13 @@ import { PhoneProvider, useAppearance } from './phone/PhoneContext';
 import type { Day } from './plan/day';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { ChooseExerciseScreen } from './screens/ChooseExerciseScreen';
+import { CorrectResultScreen } from './screens/CorrectResultScreen';
+import { EndEarlyScreen } from './screens/EndEarlyScreen';
 import { ExerciseFormScreen } from './screens/ExerciseFormScreen';
 import { ExerciseItemScreen } from './screens/ExerciseItemScreen';
 import { ExercisesScreen } from './screens/ExercisesScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
+import { ReorderScreen } from './screens/ReorderScreen';
 import { RestLengthScreen } from './screens/RestLengthScreen';
 import { RestScreen } from './screens/RestScreen';
 import { SessionScreen } from './screens/SessionScreen';
@@ -37,6 +40,11 @@ export type Screens = {
   WorkoutTime: { day: Day };
   /** The Session started on this day: guides through it, and shows how it went once it is over. */
   Session: { day: Day };
+  /** Changes the order of what is left of the Session in progress. */
+  Reorder: undefined;
+  /** Corrects what was done, in a Session in progress or one that is over. */
+  CorrectResult: { day: Day; itemId: number };
+  EndEarly: undefined;
   RestLength: undefined;
 };
 
@@ -76,6 +84,9 @@ function AllScreens() {
       <Stack.Screen name="Rest" component={RestScreen} />
       <Stack.Screen name="WorkoutTime" component={WorkoutTimeScreen} />
       <Stack.Screen name="Session" component={SessionScreen} />
+      <Stack.Screen name="Reorder" component={ReorderScreen} />
+      <Stack.Screen name="CorrectResult" component={CorrectResultScreen} />
+      <Stack.Screen name="EndEarly" component={EndEarlyScreen} />
       <Stack.Screen name="RestLength" component={RestLengthScreen} />
     </Stack.Navigator>
   );

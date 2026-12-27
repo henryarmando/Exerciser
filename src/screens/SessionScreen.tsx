@@ -1,5 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
+import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,13 +9,17 @@ import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
 import { useSavedData } from '../data/SavedDataContext';
 import { Arc } from '../look/Arc';
+import { Celebration } from '../look/Celebration';
 import { useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import { useAppearance } from '../phone/PhoneContext';
 import type { Target } from '../plan/workout';
-import { partAfter, secondsLeft, type Part, type Session, type SessionInProgress } from '../session/session';
+import {
+  hasFinishedExercise, hasResults, isFinished, latestExercise, partAfter, reorderable, secondsLeft,
+  type Part, type Session, type SessionExercise, type SessionInProgress,
+} from '../session/session';
 import { useSession, useSessionTime } from '../session/SessionContext';
-import { countExercises, nameOf, progressOf } from '../session/words';
+import { countExercises, midSentence, nameOf, progressOf } from '../session/words';
 
 /** Guides the user through a Session. It goes on when they leave this screen. */
 export function SessionScreen({ route, navigation }: NativeStackScreenProps<Screens, 'Session'>) {
@@ -22,17 +27,39 @@ export function SessionScreen({ route, navigation }: NativeStackScreenProps<Scre
   const { data } = useSavedData();
   const { timer } = useColors();
   const { darkMode } = useAppearance();
-  const { top, bottom } = useSafeAreaInsets();
-  const edge = useIsShort() ? 16 : 32;
-  const done = data.sessions[route.params.day];
+  const { day } = route.params;
+  const done = data.sessions[day];
+  const correct = (item: SessionExercise) => navigation.navigate('CorrectResult', { day, itemId: item.id });
 
   return (
     <View style={[styles.fill, { backgroundColor: timer.ground }]}>
       <StatusBar style={darkMode ? 'light' : 'dark'} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: top + edge, paddingBottom: bottom + edge }]}>
-        {session ? <InProgress session={session} /> : done && <Done session={done} onClose={navigation.goBack} />}
-      </ScrollView>
+      {session ? (
+        <InProgress
+          session={session}
+          onReorder={() => navigation.navigate('Reorder')}
+          onCorrect={correct}
+          onEndEarly={() => navigation.navigate('EndEarly')}
+        />
+      ) : (
+        done && <Done session={done} onCorrect={correct} onClose={navigation.goBack} />
+      )}
     </View>
+  );
+}
+
+/** What is on the screen, with a footer that stays in reach if there is one. */
+function Page({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
+  const { top, bottom } = useSafeAreaInsets();
+  const edge = useIsShort() ? 16 : 32;
+  const paddingBottom = bottom + edge;
+  return (
+    <>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: top + edge }, !footer && { paddingBottom }]}>
+        {children}
+      </ScrollView>
+      {footer && <View style={[styles.footer, { paddingBottom }]}>{footer}</View>}
+    </>
   );
 }
 
@@ -43,17 +70,25 @@ function useIsShort() {
   return height - top - bottom < 720;
 }
 
-function InProgress({ session }: { session: SessionInProgress }) {
-  const { completeSet, pause, resume } = useSession();
+interface InProgressProps {
+  session: SessionInProgress;
+  onReorder(): void;
+  onCorrect(item: SessionExercise): void;
+  onEndEarly(): void;
+}
+
+function InProgress({ session, onReorder, onCorrect, onEndEarly }: InProgressProps) {
+  const { completeSet, skip, addToRest, pause, resume, unlessDoubleTap, unlessJustMoved } = useSession();
   const now = useSessionTime();
   const { items, part, pausedAt } = session;
   const isPaused = pausedAt !== null;
   const item = part.kind === 'countdown' ? null : items[part.item];
   const left = secondsLeft(session, now);
   const isLastSet = item?.kind === 'exercise' && part.kind === 'exercise' && part.set + 1 === item.target.sets;
+  const latest = latestExercise(session);
 
   return (
-    <>
+    <Page>
       <Heading title={nameOf(session, part)} subtitle={progressOf(session)} />
       {left !== null ? (
         <TimerDial part={part} left={left} isPaused={isPaused} />
@@ -63,17 +98,30 @@ function InProgress({ session }: { session: SessionInProgress }) {
       <ComingUp session={session} />
       <View style={styles.buttons}>
         {isPaused ? (
-          <MainButton label="Resume" onPress={resume} />
+          <MainButton label="Resume" onPress={unlessDoubleTap(resume)} />
         ) : left === null ? (
-          <MainButton label={isLastSet ? 'Complete exercise' : 'Complete set'} onPress={completeSet} />
+          <MainButton
+            label={isLastSet ? 'Complete exercise' : 'Complete set'}
+            onPress={unlessJustMoved(() => completeSet(session))}
+          />
         ) : (
-          <MainButton label="Pause" onPress={pause} />
+          <MainButton label="Pause" onPress={unlessDoubleTap(pause)} />
         )}
         <View style={styles.smallButtons}>
-          {left === null && !isPaused && <SmallButton label="Pause" onPress={pause} />}
+          {left === null && !isPaused && <SmallButton label="Pause" onPress={unlessDoubleTap(pause)} />}
+          {part.kind === 'rest' && <SmallButton label="+15 s" spoken="Add 15 seconds" onPress={addToRest} />}
+          {part.kind !== 'countdown' && (
+            <SmallButton
+              label={part.kind === 'rest' ? 'Skip rest' : 'Skip'}
+              onPress={unlessJustMoved(() => skip(session))}
+            />
+          )}
+          <SmallButton label="End early" onPress={onEndEarly} />
+          {reorderable(session).length > 1 && <SmallButton label="Reorder" onPress={onReorder} />}
+          {latest && <SmallButton label={`Correct ${midSentence(latest.name)}`} onPress={() => onCorrect(latest)} />}
         </View>
       </View>
-    </>
+    </Page>
   );
 }
 
@@ -135,13 +183,16 @@ interface DialProps {
   /** The digits for a screen reader. */
   spoken: string;
   caption: string;
+  /** Sits behind, around the middle of the arc. */
+  decoration?: ReactNode;
 }
 
-function Dial({ left, secondsLeft, digits, spoken, caption }: DialProps) {
+function Dial({ left, secondsLeft, digits, spoken, caption, decoration }: DialProps) {
   const isShort = useIsShort();
   const { timer } = useColors();
   return (
     <View style={[styles.dial, { marginTop: isShort ? 20 : 54 }]}>
+      <View style={styles.arcMiddle}>{decoration}</View>
       <Arc left={left} secondsLeft={secondsLeft} />
       <Words
         accessibilityLabel={spoken}
@@ -190,31 +241,91 @@ function ComingUp({ session }: { session: SessionInProgress }) {
   );
 }
 
-/** "Sit-ups" becomes "sit-ups", but "TRX rows" stays as it is. */
-const midSentence = (name: string) =>
-  /^[A-Z][A-Z]/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);
+interface DoneProps {
+  session: Session;
+  onCorrect(item: SessionExercise): void;
+  onClose(): void;
+}
 
-function Done({ session, onClose }: { session: Session; onClose(): void }) {
+function Done({ session, onCorrect, onClose }: DoneProps) {
   const { amountInWords } = useAmounts();
+  const { unlessJustMoved } = useSession();
+  const { items, duration, endedEarly } = session;
+  const isCelebrated = !endedEarly && hasFinishedExercise(session);
+  function inWords() {
+    if (!hasResults(session)) return { title: 'Maybe another time', subtitle: 'Nothing was done, and that is fine' };
+    const finished = items.filter(isFinished).length;
+    const isAll = items.every((item) => item.kind === 'rest' || isFinished(item));
+    const subtitle = `${isAll ? '' : `${finished} of `}${countExercises(items)} done`;
+    if (endedEarly) return { title: 'Good call', subtitle: `Ended early, ${subtitle}` };
+    return { title: isCelebrated ? 'Workout complete' : 'Workout over', subtitle };
+  }
+
   return (
-    <>
-      <Heading title="Workout complete" subtitle={`${countExercises(session.items)} done`} />
+    <Page footer={<MainButton label="Done" onPress={unlessJustMoved(onClose)} />}>
+      <Heading {...inWords()} />
       <Dial
-        left={1}
+        left={isCelebrated ? 1 : 0}
         secondsLeft={null}
-        digits={onTimer(session.duration)}
-        spoken={amountInWords({ type: 'time', amount: session.duration })}
+        digits={onTimer(duration)}
+        spoken={amountInWords({ type: 'time', amount: duration }) || '0 seconds'}
         caption="workout time"
+        decoration={isCelebrated && <Celebration />}
       />
-      <View style={styles.buttons}>
-        <MainButton label="Done" onPress={onClose} />
-        <View style={styles.smallButtons} />
-      </View>
-    </>
+      <WhatWasDone session={session} onCorrect={onCorrect} />
+    </Page>
   );
 }
 
-function MainButton({ label, onPress }: { label: string; onPress(): void }) {
+/** Every Exercise with its Result. Each opens to be corrected. */
+function WhatWasDone({ session, onCorrect }: Pick<DoneProps, 'session' | 'onCorrect'>) {
+  const { setsInWords } = useAmounts();
+  const { timer } = useColors();
+
+  function resultInWords({ target, result, skipped }: SessionExercise) {
+    const { sets, weight } = result;
+    if (sets.length === 0) return skipped ? 'Skipped' : 'Not done';
+    const words = setsInWords(target.type, sets.map((set) => set[target.type] ?? 0), weight);
+    return sets.length < target.sets ? `${words}, ${sets.length} of ${target.sets} sets` : words;
+  }
+
+  return (
+    <View style={styles.results}>
+      <Words size={16} color={timer.text} style={styles.centered}>
+        Tap an exercise to correct it
+      </Words>
+      {session.items.map(
+        (item) =>
+          item.kind === 'exercise' && (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.name}, ${resultInWords(item)}`}
+              accessibilityHint="Opens it to correct what you did"
+              onPress={() => onCorrect(item)}
+              style={({ pressed }) => [styles.result, { backgroundColor: timer.button, opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Words size={18} weight="bold" color={timer.buttonText}>
+                {item.name}
+              </Words>
+              <Words size={16} color={timer.buttonText}>
+                {resultInWords(item)}
+              </Words>
+            </Pressable>
+          ),
+      )}
+    </View>
+  );
+}
+
+interface ButtonProps {
+  label: string;
+  /** For a screen reader, if the label is too short to be clear. */
+  spoken?: string;
+  onPress(): void;
+}
+
+function MainButton({ label, onPress }: ButtonProps) {
   const { timer } = useColors();
   return (
     <Pressable
@@ -229,15 +340,16 @@ function MainButton({ label, onPress }: { label: string; onPress(): void }) {
   );
 }
 
-function SmallButton({ label, onPress }: { label: string; onPress(): void }) {
+function SmallButton({ label, spoken, onPress }: ButtonProps) {
   const { timer } = useColors();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={spoken}
       onPress={onPress}
       style={({ pressed }) => [styles.small, { backgroundColor: timer.button, opacity: pressed ? 0.7 : 1 }]}
     >
-      <Words size={18} weight="bold" color={timer.buttonText}>
+      <Words size={18} weight="bold" color={timer.buttonText} numberOfLines={1}>
         {label}
       </Words>
     </Pressable>
@@ -253,10 +365,14 @@ const styles = StyleSheet.create({
   dial: { alignItems: 'center' },
   digits: { marginTop: -78, lineHeight: 114, letterSpacing: -5 },
   steady: { fontVariant: ['tabular-nums'] }, // So they don't shift about as they count
+  arcMiddle: { position: 'absolute', top: 165, left: 0, right: 0 }, // Where the arc's ends are
   comingUp: { minHeight: 56, gap: 6 },
   buttons: { marginVertical: 'auto', paddingTop: 20, gap: 20 },
+  results: { marginTop: 24, marginBottom: 16, gap: 10 },
+  result: { minHeight: 64, borderRadius: 32, paddingHorizontal: 24, paddingVertical: 10, justifyContent: 'center' },
+  footer: { paddingHorizontal: 24, paddingTop: 12 },
   main: { minHeight: 92, borderRadius: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   // Keeps its place when empty, so the main button never moves. Three fit side by side, and more wrap.
   smallButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, minHeight: 56 },
-  small: { flexGrow: 1, minWidth: 104, minHeight: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  small: { flexGrow: 1, minWidth: 104, minHeight: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
 });

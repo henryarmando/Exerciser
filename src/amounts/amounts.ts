@@ -177,6 +177,18 @@ export function amountsIn(units: Units) {
       return target.weight === null ? words : `${words} with ${weightInWords(target.weight)}`;
     },
 
+    /** What was done, Set by Set: "3 sets of 10", "10, 10, 8 reps", "1 minute, 45 seconds with 20 pounds" */
+    setsInWords(type: TrackingType, amounts: number[], weight: number | null) {
+      const count = amounts.length;
+      const isSame = amounts.every((amount) => amount === amounts[0]);
+      const last = amountInWords({ type, amount: amounts[count - 1] });
+      const each = type === 'reps' ? String : (amount: number) => amountInWords({ type, amount });
+      const words = isSame
+        ? count === 1 ? last : `${count} sets of ${each(amounts[0])}`
+        : [...amounts.slice(0, -1).map(each), last].join(', ');
+      return weight === null ? words : `${words} with ${weightInWords(weight)}`;
+    },
+
     fieldsFor: (measure: Measure) => entries[measure].fields,
 
     /**

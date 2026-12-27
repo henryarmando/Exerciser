@@ -18,26 +18,34 @@ export interface Session {
   startedAt: number;
   /** In seconds, without the time it was paused. */
   duration: number;
+  /** Null if it was carried out to its last item, even if some were Skipped. */
+  endedEarly: { reason: string | null } | null;
   items: SessionItem[];
 }
 
-export type SessionItem = SessionExercise | RestItem;
+export type SessionItem = SessionExercise | SessionRest;
 
 export interface SessionExercise extends ExerciseItem {
   name: string;
   category: Category;
   result: Result;
+  /** Passed over without doing any of it. One left partway keeps its Sets and isn't Skipped. */
+  skipped: boolean;
 }
 
-/** What was achieved. The Exercise is finished once it has as many Sets as its Target. */
+export interface SessionRest extends RestItem {
+  skipped: boolean;
+}
+
+/** What was achieved. Everything in it was really done, so all of it counts towards totals. */
 export interface Result {
-  /** One for each Set done, each with whatever was measured, in seconds, metres or reps. */
+  /** One for each Set done, each with whatever was measured, in seconds, metres or reps. Never zero. */
   sets: Partial<Record<TrackingType, number>>[];
   /** In kilograms. */
   weight: number | null;
 }
 
-export interface SessionInProgress extends Omit<Session, 'duration'> {
+export interface SessionInProgress extends Omit<Session, 'duration' | 'endedEarly'> {
   part: Part;
   partStartedAt: number;
   /** Null while it runs. */
@@ -53,6 +61,17 @@ export type Part =
   /** A Rest from the Workout, or, when `item` is an Exercise, the pause after one of its Sets. */
   | { kind: 'rest'; item: number; set: number; seconds: number };
 
+/** Whether every Set of its Target was done, however much was achieved in each. */
+export const isFinished = (item: SessionItem): item is SessionExercise =>
+  item.kind === 'exercise' && item.result.sets.length >= item.target.sets;
+
+/** Whether at least one Exercise was finished, which is what makes a day a Workout Day. */
+export const hasFinishedExercise = ({ items }: Pick<Session, 'items'>) => items.some(isFinished);
+
+/** Whether anything at all was done, if only one Set. */
+export const hasResults = ({ items }: Pick<Session, 'items'>) =>
+  items.some((item) => item.kind === 'exercise' && item.result.sets.length > 0);
+
 /** What came to an end: only a timer, or also the last Set of an Exercise, or also the whole Workout. */
 export type Ended = 'timer' | 'exercise' | 'workout';
 
@@ -63,6 +82,7 @@ export interface Change {
 }
 
 const STARTING_COUNTDOWN = 3;
+const MORE_REST = 15;
 
 export const isInProgress = (session: SessionInProgress | Session): session is SessionInProgress =>
   'part' in session;
@@ -95,6 +115,86 @@ export function completeSet(session: SessionInProgress, now: number): Change {
   const { part, pausedAt } = session;
   if (part.kind !== 'exercise' || part.seconds !== null || pausedAt !== null) return { session, ended: null };
   return endPart(session, now);
+}
+
+/**
+ * Passes over the item, or only over the pause between two Sets. An Exercise of which nothing was
+ * done takes the Rest after it along, because there is nothing to rest from.
+ */
+export function skip(session: SessionInProgress, now: number): Change {
+  const { items, part } = session;
+  if (part.kind === 'countdown') return { session, ended: null };
+  const item = items[part.item];
+  if (item.kind === 'exercise' && part.kind === 'rest') {
+    return moveOn(session, items, doing(item, part.item, part.set + 1), now);
+  }
+  const passed = [part.item];
+  const isUntouched = item.kind === 'exercise' && item.result.sets.length === 0;
+  if (isUntouched && items[part.item + 1]?.kind === 'rest') passed.push(part.item + 1);
+  const isSkipped = item.kind === 'rest' || isUntouched;
+  const changed = isSkipped
+    ? items.map((each, index) => (passed.includes(index) ? { ...each, skipped: true } : each))
+    : items;
+  return moveOn(session, changed, firstPartOf(changed, passed.at(-1)! + 1), now);
+}
+
+/** Makes the Rest going on now longer. The Rest in the Workout keeps its length. */
+export function addToRest(session: SessionInProgress): SessionInProgress {
+  const { part } = session;
+  return part.kind === 'rest' ? { ...session, part: { ...part, seconds: part.seconds + MORE_REST } } : session;
+}
+
+/** Stops for good. The Set going on now isn't done, so only the Sets before it count. */
+export function endEarly(session: SessionInProgress, reason: string | null, now: number): Change {
+  return { session: { ...finished(session, session.items, now), endedEarly: { reason } }, ended: null };
+}
+
+/**
+ * The items that can still change places. What is going on now can't, nor can a Rest right after it.
+ * So this starts with an Exercise, if there is one left.
+ */
+export function reorderable({ items, part }: SessionInProgress): SessionItem[] {
+  if (part.kind === 'countdown') return items;
+  const following = items.slice(part.item + 1);
+  return following[0]?.kind === 'rest' ? following.slice(1) : following;
+}
+
+/** Takes the ids of all `reorderable` items. If those have changed in the meantime, this does nothing. */
+export function reorder(session: SessionInProgress, ids: number[]): SessionInProgress {
+  const movable = reorderable(session);
+  const ordered = ids.flatMap((id) => movable.find((item) => item.id === id) ?? []);
+  if (ordered.length !== movable.length || ids.length !== movable.length) return session;
+  return { ...session, items: [...session.items.slice(0, session.items.length - movable.length), ...ordered] };
+}
+
+/** The Exercise that was last done or Skipped, and may need correcting. */
+export function latestExercise({ items, part }: SessionInProgress): SessionExercise | undefined {
+  if (part.kind === 'countdown') return undefined;
+  const isUnderWay = items[part.item];
+  return items
+    .slice(0, part.item + 1)
+    .filter((item) => item.kind === 'exercise')
+    .findLast((item) => item !== isUnderWay || item.result.sets.length > 0);
+}
+
+export interface Correction {
+  /** The Sets really done. */
+  sets: Result['sets'];
+  /** How many Sets there were when the user began. Any done since then are kept. */
+  replaces: number;
+  weight: number | null;
+}
+
+export function correct<Any extends Pick<Session, 'items'>>(session: Any, id: number, correction: Correction): Any {
+  const items = session.items.map((item) => {
+    if (item.id !== id || item.kind === 'rest') return item;
+    const before = item.result.sets;
+    const sets = [...correction.sets, ...before.slice(correction.replaces)];
+    // One the Session never got to stays that way if nothing is filled in
+    const skipped = sets.length === 0 && (item.skipped || before.length > 0);
+    return { ...item, skipped, result: { sets, weight: correction.weight } };
+  });
+  return { ...session, items };
 }
 
 export function pause(session: SessionInProgress, now: number): SessionInProgress {
@@ -149,17 +249,37 @@ function doing({ target }: SessionExercise, index: number, set: number): Part {
 }
 
 function endPart(session: SessionInProgress, at: number): Change {
-  const { part, day, startedAt, pausedFor } = session;
+  const { part } = session;
   const items = part.kind === 'exercise' ? withSetDone(session.items, part.item) : session.items;
   const next = partAfter(session, part);
-  if (!next) {
-    return { session: { day, startedAt, duration: (at - startedAt - pausedFor) / 1000, items }, ended: 'workout' };
-  }
+  const change = moveOn(session, items, next, at);
+  if (!next) return change;
   const isExerciseDone = part.kind === 'exercise' && !(next.kind !== 'countdown' && next.item === part.item);
+  return { ...change, ended: isExerciseDone ? 'exercise' : 'timer' };
+}
+
+/** Starts the next part, still paused if it was, or finishes. A Workout of which nothing was finished isn't celebrated. */
+function moveOn(session: SessionInProgress, items: SessionItem[], next: Part | null, at: number): Change {
+  if (!next) {
+    const done = finished(session, items, at);
+    return { session: done, ended: hasFinishedExercise(done) ? 'workout' : null };
+  }
+  const { pausedAt, pausedFor } = session;
   return {
-    session: { ...session, items, part: next, partStartedAt: at },
-    ended: isExerciseDone ? 'exercise' : 'timer',
+    session: {
+      ...session,
+      items,
+      part: next,
+      partStartedAt: at,
+      pausedAt: pausedAt === null ? null : at,
+      pausedFor: pausedFor + (pausedAt === null ? 0 : at - pausedAt),
+    },
+    ended: null,
   };
+}
+
+function finished({ day, startedAt, pausedAt, pausedFor }: SessionInProgress, items: SessionItem[], at: number): Session {
+  return { day, startedAt, duration: ((pausedAt ?? at) - startedAt - pausedFor) / 1000, endedEarly: null, items };
 }
 
 /** Assumes the Target was reached. */
@@ -167,6 +287,6 @@ function withSetDone(items: SessionItem[], index: number): SessionItem[] {
   return items.map((item, other) => {
     if (other !== index || item.kind === 'rest') return item;
     const { target, result } = item;
-    return { ...item, result: { ...result, sets: [...result.sets, { [target.type]: target.amount }] } };
+    return { ...item, skipped: false, result: { ...result, sets: [...result.sets, { [target.type]: target.amount }] } };
   });
 }
