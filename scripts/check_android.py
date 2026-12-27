@@ -9,6 +9,7 @@ from PIL import Image
 
 APP = "com.henryarmando.exerciser"
 REST, PLANK, WALL_SIT = 15, 30, 25
+PIN = "1234"
 failures = []
 
 
@@ -149,15 +150,29 @@ def crashes():
     return [line for line in sh("logcat -d -b crash").splitlines() if APP in line]
 
 
+def lock_screen_is_up():
+    return "mKeyguardShowing=true" in sh("dumpsys activity activities") or bool(
+        re.search(r"^\s*showing=true", sh("dumpsys window policy"), re.M))
+
+
+def is_locked():
+    """Asleep, and with the lock screen up, which this emulator doesn't have until there is a PIN."""
+    return awake() != "Awake" and lock_screen_is_up()
+
+
+def keeps_screen_on():
+    return bool(re.search(rf"Window #\d+ Window{{[^}}]*{APP}/(?:(?!Window #).)*?KEEP_SCREEN_ON", sh("dumpsys window windows"), re.S))
+
+
 def lock():
     sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
     time.sleep(1)
-    print("force-idle:", sh("dumpsys deviceidle force-idle"), awake())
+    print("force-idle:", sh("dumpsys deviceidle force-idle"), awake(), "lock screen up:", lock_screen_is_up())
 
 
 def unlock():
-    sh("dumpsys deviceidle unforce; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
-    time.sleep(2)
+    sh(f"dumpsys deviceidle unforce; locksettings clear --old {PIN}; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
+    time.sleep(3)
 
 
 # ---- The checks ----
@@ -298,19 +313,24 @@ def session():
     while (key := look()) and key[0] != "Plank":
         time.sleep(.3)
     picture("plank")
+    check("The screen is kept on", keeps_screen_on())
+    check("Not locked yet", not lock_screen_is_up())
+    print(sh(f"locksettings set-pin {PIN}"))
     lock()
+    check("The phone locks", is_locked())
     while (key := look()) and key[0] != "Wall sit":
         time.sleep(.5)
-    check("Still locked after moving on twice", awake() != "Awake", awake())
+    check("Still locked after moving on twice", is_locked(), awake())
     print("idle:", sh("dumpsys deviceidle get deep"))
     sh("input keyevent KEYCODE_WAKEUP")
     time.sleep(2)
+    check("The lock screen is what shows", lock_screen_is_up())
     picture("lock-screen")
     lock()
     while look():
         time.sleep(.5)
     ended = device_time()
-    check("Finished while locked", awake() != "Awake", awake())
+    check("Finished while locked", is_locked(), awake())
     time.sleep(3)
     check("No notification after finishing", notification() is None and f"|{APP}|" not in sh("cmd notification list"))
     check("No service after finishing", not service())
@@ -329,7 +349,7 @@ def session():
     unlock()
     picture("finished")
     wait_for("Workout complete")
-    check("The screen may turn off again", "KEEP_SCREEN_ON" not in sh(f"dumpsys window windows | grep -A25 {APP}"))
+    check("The screen may turn off again", not keeps_screen_on())
     tap("Done")
     wait_for("✓ Today's workout is done*")
     picture("today-done")
