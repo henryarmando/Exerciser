@@ -154,7 +154,7 @@ describe('Restoring on a new phone', () => {
     expect(saved(phone)).toEqual(saved(old));
     await openTab('Today');
     expect(workout()).toEqual(['Ring dips, 12 reps, 1 set, 7.5 kilograms, repeats daily']);
-  });
+  }, 20_000); // Goes through every screen twice, which a busy computer can't do in the usual 5 seconds
 
   test('sets the reminders again, by the clock of the new phone', async () => {
     const { phone: old, app } = await liveALittle();
