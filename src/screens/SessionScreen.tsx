@@ -19,6 +19,7 @@ import {
   type Part, type Session, type SessionExercise, type SessionInProgress,
 } from '../session/session';
 import { useSession, useSessionTime } from '../session/SessionContext';
+import { useResultInWords } from '../session/useResultInWords';
 import { countExercises, midSentence, nameOf, progressOf } from '../session/words';
 
 /** Guides the user through a Session. It goes on when they leave this screen. */
@@ -279,15 +280,8 @@ function Done({ session, onCorrect, onClose }: DoneProps) {
 
 /** Every Exercise with its Result. Each opens to be corrected. */
 function WhatWasDone({ session, onCorrect }: Pick<DoneProps, 'session' | 'onCorrect'>) {
-  const { setsInWords } = useAmounts();
+  const resultInWords = useResultInWords();
   const { timer } = useColors();
-
-  function resultInWords({ target, result, skipped }: SessionExercise) {
-    const { sets, weight } = result;
-    if (sets.length === 0) return skipped ? 'Skipped' : 'Not done';
-    const words = setsInWords(target.type, sets.map((set) => set[target.type] ?? 0), weight);
-    return sets.length < target.sets ? `${words}, ${sets.length} of ${target.sets} sets` : words;
-  }
 
   return (
     <View style={styles.results}>

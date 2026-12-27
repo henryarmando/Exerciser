@@ -4,6 +4,7 @@ import { useSavedDataStore } from '../data/SavedDataContext';
 import { useExercises } from '../exercises/useExercises';
 import { usePhone } from '../phone/PhoneContext';
 import type { Day } from '../plan/day';
+import { workoutOn } from '../plan/usePlan';
 import type { SessionItem } from './session';
 import { createSessionRunner, type SessionRunner } from './sessionRunner';
 
@@ -55,7 +56,7 @@ export function useSession() {
     unlessJustMoved: runner.unlessJustMoved,
     /** Starts a day's Workout as it is planned now. Says whether it did. */
     start(day: Day) {
-      const planned = saved.current().workouts[day]?.items ?? [];
+      const planned = workoutOn(saved.current(), day)?.items ?? [];
       return runner.start(
         day,
         planned.map((item): SessionItem => {

@@ -10,10 +10,11 @@ import { entryFor, timeFrom, type TimeEntry } from '../plan/timeOfDay';
 import { usePlan } from '../plan/usePlan';
 
 const HALVES = ['am', 'pm'] as const;
+import { DayOver } from './DayOver';
 
 /** Gives a day's Workout a set time, or leaves it as Any Time. */
 export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<Screens, 'WorkoutTime'>) {
-  const { workout, setTime } = usePlan(route.params.day);
+  const { workout, isOver, setTime } = usePlan(route.params.day);
   const [isSet, setIsSet] = useState(Boolean(workout?.time));
   const [entry, setEntry] = useState<TimeEntry>(
     workout?.time ? entryFor(workout.time) : { hour: '', minute: '', half: 'am' },
@@ -30,6 +31,7 @@ export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<
     navigation.goBack();
   }
 
+  if (isOver) return <DayOver onClose={navigation.goBack} />;
   const fields = [
     { name: 'Hour', part: 'hour' },
     { name: 'Minute', part: 'minute' },

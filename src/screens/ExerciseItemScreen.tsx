@@ -15,11 +15,12 @@ import type { ExerciseItem } from '../plan/workout';
 import { useSettings } from '../settings/useSettings';
 
 const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
+import { DayOver } from './DayOver';
 
 /** Sets the Target of an Exercise being added to a day, or changes or removes one already there. */
 export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps<Screens, 'ExerciseItem'>) {
   const { params } = route;
-  const { workout, addExercise, change, remove } = usePlan(params.day);
+  const { workout, isOver, addExercise, change, remove } = usePlan(params.day);
   const { find } = useExercises();
   const { settings } = useSettings();
   const { amountFrom, textsFor } = useAmounts();
@@ -81,6 +82,7 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
     remove(id);
   }
 
+  if (isOver) return <DayOver onClose={navigation.goBack} />;
   // An item keeps its own Tracking Type, even once the Exercise no longer has it
   const types = TRACKING_TYPES.filter((each) => exercise.trackingTypes.includes(each) || each === target?.type);
   return (

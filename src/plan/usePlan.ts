@@ -1,26 +1,37 @@
 import { useSavedData } from '../data/SavedDataContext';
-import type { Day } from './day';
+import type { SavedData } from '../data/savedData';
+import { usePhone, useToday } from '../phone/PhoneContext';
+import { dayOf, type Day } from './day';
 import type { TimeOfDay } from './timeOfDay';
 import { tidy, type ExerciseItem, type RestItem, type Workout, type WorkoutItem } from './workout';
 
 export type PlannedExercise = Omit<ExerciseItem, 'id' | 'kind'>;
 
-/** What is planned for one day, and the ways to change it. */
+/** The one way to look up what is planned for a day. Undefined if nothing is. */
+export const workoutOn = ({ workouts }: Pick<SavedData, 'workouts'>, day: Day): Workout | undefined => workouts[day];
+
+/** What is planned for one day, and the ways to change it. The plan of a day that is over never changes. */
 export function usePlan(day: Day) {
   const { data, save } = useSavedData();
+  const { clock } = usePhone();
+  const today = dayOf(useToday());
   const { workouts, nextItemId, settings } = data;
-  const workout: Workout | undefined = workouts[day];
+  const workout = workoutOn(data, day);
   const items = workout?.items ?? [];
 
-  function saveItems(changed: WorkoutItem[], idsUsed = 0) {
-    save({
-      workouts: withWorkout(workouts, day, { time: workout?.time ?? null, items: tidy(changed) }),
-      nextItemId: nextItemId + idsUsed,
-    });
+  function saveWorkout(changed: Workout, idsUsed = 0) {
+    // Asks the clock itself, because the screen may not have noticed midnight yet
+    if (day < dayOf(clock.now())) return;
+    save({ workouts: withWorkout(workouts, day, changed), nextItemId: nextItemId + idsUsed });
   }
+
+  const saveItems = (changed: WorkoutItem[], idsUsed?: number) =>
+    saveWorkout({ time: workout?.time ?? null, items: tidy(changed) }, idsUsed);
 
   return {
     workout,
+    /** Whether the day is over, so that nothing here changes it any more. */
+    isOver: day < today,
     /** Goes at the end, after an automatic Rest unless those are turned off. */
     addExercise(planned: PlannedExercise) {
       const rest: RestItem = { id: nextItemId + 1, kind: 'rest', seconds: settings.defaultRest };
@@ -40,9 +51,7 @@ export function usePlan(day: Day) {
     },
     /** Takes one of the orders from `ordersFor`. */
     reorder: (ordered: WorkoutItem[]) => saveItems(ordered),
-    setTime(time: TimeOfDay | null) {
-      save({ workouts: withWorkout(workouts, day, { time, items }) });
-    },
+    setTime: (time: TimeOfDay | null) => saveWorkout({ time, items }),
   };
 }
 

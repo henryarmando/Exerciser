@@ -6,12 +6,16 @@ import { Button } from '../look/Button';
 import { EmptyState } from '../look/EmptyState';
 import { FormScreen } from '../look/Form';
 import { tints } from '../look/theme';
+import { usePlan } from '../plan/usePlan';
+import { DayOver } from './DayOver';
 import { ExerciseList } from './ExerciseList';
 
 /** The first step of adding an Exercise to a day's Workout. */
 export function ChooseExerciseScreen({ route, navigation }: NativeStackScreenProps<Screens, 'ChooseExercise'>) {
   const { day } = route.params;
   const { exercises } = useExercises();
+  const { isOver } = usePlan(day);
+  if (isOver) return <DayOver onClose={navigation.goBack} />;
   return (
     <FormScreen
       title="Add"
