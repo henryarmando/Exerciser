@@ -324,7 +324,7 @@ export function resume(session: SessionInProgress, now: number): SessionInProgre
  * after that, so a timer that would have run out since has not. Resuming works by any later clock,
  * even one that is behind, because only the time between two moments of the same clock ever counts.
  */
-export const interrupted = ({ savedAt, activeAt: _, ...session }: StoredSession): SessionInProgress =>
+export const asInterrupted = ({ savedAt, activeAt: _, ...session }: StoredSession): SessionInProgress =>
   pause(session, savedAt);
 
 /** Ends a Session the app was closed on, once it is too late to carry on with it. */

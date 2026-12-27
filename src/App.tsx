@@ -41,7 +41,7 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { TodayScreen } from './screens/TodayScreen';
 import { WorkoutTimeScreen } from './screens/WorkoutTimeScreen';
 import type { SessionExercise } from './session/session';
-import { SessionProvider, useWaitingSession } from './session/SessionContext';
+import { SessionProvider, useInterruptedSession } from './session/SessionContext';
 
 /** The screens that open over the tabs, and what each needs to be told. */
 export type Screens = {
@@ -107,7 +107,7 @@ export function App({ phone }: { phone: Phone }) {
 
 /** An interrupted Session comes before everything else, so it can't be missed or replaced. */
 function Opened() {
-  const { waiting } = useWaitingSession();
+  const { interrupted } = useInterruptedSession();
   const [decidedOn, setDecidedOn] = useState<Day | null>(null);
   const { reminders } = usePhone();
   const { restored } = useRestoring();
@@ -120,7 +120,7 @@ function Opened() {
       }),
     [reminders, navigation],
   );
-  if (waiting) return <ResumeScreen session={waiting} onDecide={setDecidedOn} />;
+  if (interrupted) return <ResumeScreen session={interrupted} onDecide={setDecidedOn} />;
   const first: { name: keyof Screens; params?: object } | null =
     decidedOn !== null ? { name: 'Session', params: { day: decidedOn } } : restored && { name: 'Restored' };
   return (

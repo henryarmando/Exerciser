@@ -11,6 +11,6 @@ export function useNowInWords() {
   const name = nameOf(session, session.part);
   if (session.pausedAt !== null) return `${name}, paused`;
   const left = secondsLeft(session, now);
-  if (session.part.kind === 'held') return 'Waiting until you are ready';
+  if (session.part.kind === 'held') return name;
   return left === null ? `Now: ${name}` : `${name}, ${onTimer(Math.ceil(left))} left`;
 }

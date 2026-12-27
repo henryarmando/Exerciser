@@ -26,9 +26,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 }
 
 /** The Session the app was closed on, if the user has yet to say what to do with it. */
-export function useWaitingSession() {
-  const { onChange, waiting, carryOn, endWaiting } = useRunner();
-  return { waiting: useSyncExternalStore(onChange, waiting), carryOn, endWaiting };
+export function useInterruptedSession() {
+  const { onChange, interrupted, carryOn, endInterrupted } = useRunner();
+  return { interrupted: useSyncExternalStore(onChange, interrupted), carryOn, endInterrupted };
 }
 
 function useRunner() {

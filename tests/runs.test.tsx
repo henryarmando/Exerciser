@@ -274,6 +274,7 @@ describe('The signal', () => {
     shows('GPS was weak. Check the distance');
 
     await tap('Correct run');
+    shows('Ready when you are');
     await type('Miles', '0.2');
     await type('Minutes', '2');
     await type('Seconds', '5');

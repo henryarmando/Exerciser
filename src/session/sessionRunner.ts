@@ -5,7 +5,7 @@ import { dayAfter, dayOf, type Day } from '../plan/day';
 import { startCountdown } from './countdown';
 import { startRunMeter, type Measured, type RunMeter, type Signal } from './runMeter';
 import {
-  addToRest, advance, begin, completeSet, correct, endAbandoned, endCutOff, endEarly, finishAtTarget, interrupted, isInProgress,
+  addToRest, advance, asInterrupted, begin, completeSet, correct, endAbandoned, endCutOff, endEarly, finishAtTarget, isInProgress,
   isRunNext, needsGps, partEndsAt, pause, ready, reorder, resume, runUnderWay, SEEMS_ABANDONED, skip, withSession,
   type Change, type Correction, type Ended, type Session, type SessionInProgress, type SessionItem,
 } from './session';
@@ -33,7 +33,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
   let session: SessionInProgress | null = null;
   const { sessionInProgress } = saved.current();
   /** The one the app was closed on, until the user carries on with it or it ends. */
-  let waiting = sessionInProgress && interrupted(sessionInProgress);
+  let interrupted = sessionInProgress && asInterrupted(sessionInProgress);
   let clock = steadyClock(phone.clock);
   let isStarting = false;
   let running: RunningWhileLocked | null = null;
@@ -217,7 +217,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
         return false; // The phone was locked while Android asked about notifications
       }
       allowScreenOff = phone.screen.keepOn();
-      waiting = null;
+      interrupted = null;
       carryOnWith(launched);
       listeners.forEach((listener) => listener());
       return true;
@@ -226,9 +226,9 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     }
   }
 
-  function recordWaiting({ session: over }: Change) {
+  function recordInterrupted({ session: over }: Change) {
     if (isStarting) return;
-    waiting = null;
+    interrupted = null;
     tappedAt = now();
     record(over as Session);
     listeners.forEach((listener) => listener());
@@ -259,18 +259,18 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
       signal: canMeasure ? (meter?.signal() ?? 'good') : 'none',
     }),
     /** One the app was closed on, paused. The user has yet to say what to do with it. */
-    waiting: () => waiting,
-    /** Goes on with the one that is waiting, still paused. */
-    carryOn: async () => waiting !== null && launch(() => waiting!),
-    /** Ends the one that is waiting, as Ended Early, with everything that was done. */
-    endWaiting: () => waiting && recordWaiting(endEarly(waiting, null, now())),
+    interrupted: () => interrupted,
+    /** Goes on with the interrupted one, still paused. */
+    carryOn: async () => interrupted !== null && launch(() => interrupted!),
+    /** Ends the interrupted one, as Ended Early, with everything that was done. */
+    endInterrupted: () => interrupted && recordInterrupted(endEarly(interrupted, null, now())),
     /** The same, once the day it started is over. One going on may run past midnight, but not if nobody is at it. */
     endFromEarlierDay() {
-      if (waiting && dayOf(phone.clock.now()) > waiting.day) recordWaiting(endCutOff(sessionInProgress!));
+      if (interrupted && dayOf(phone.clock.now()) > interrupted.day) recordInterrupted(endCutOff(sessionInProgress!));
       if (session && now() >= abandonedFrom(session)) catchUp();
     },
     /** Says whether it started. It doesn't if there is one already. */
-    start: async (day: Day, items: SessionItem[]) => waiting === null && launch(() => begin(day, items, now())),
+    start: async (day: Day, items: SessionItem[]) => interrupted === null && launch(() => begin(day, items, now())),
     completeSet: (seen: SessionInProgress) => changeSeen(seen, (current) => completeSet(current, now(), canMeasure)),
     skip: (seen: SessionInProgress) => changeSeen(seen, (current) => skip(current, now())),
     addToRest: () => adjust(addToRest),
