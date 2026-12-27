@@ -18,7 +18,7 @@ A way an **Exercise** can be measured: distance, time or reps.
 _Avoid_: Unit, metric
 
 **Workout**:
-The ordered list of **Workout Items** planned for one calendar day. A day has at most one.
+An ordered list of **Workout Items** planned for one calendar day. A day can have several, each with a time and a **Session** of its own.
 _Avoid_: Routine, session
 
 **Workout Item**:

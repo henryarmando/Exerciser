@@ -17,14 +17,17 @@ import { ExerciseContent, GapContent, keysOf, useRowSizes } from './WorkoutRows'
 
 interface WorkoutListProps {
   day: Day;
+  slot: number;
   /** Called just before the order or the Rests change here, without a form of their own. */
   onArrange(): void;
+  /** Starts another Workout for the same day. */
+  onAddAnother(): void;
 }
 
-/** A day's Workout, with everything needed to change it. */
-export function WorkoutList({ day, onArrange }: WorkoutListProps) {
+/** One of a day's Workouts, with everything needed to change it. */
+export function WorkoutList({ day, slot, onArrange, onAddAnother }: WorkoutListProps) {
   const { navigate } = useNavigation<NativeStackNavigationProp<Screens>>();
-  const plan = usePlan(day);
+  const plan = usePlan(day, slot);
   const { workout, repeatOf } = plan;
   const { exercises, find } = useExercises();
   const { targetInWords } = useAmounts();
@@ -49,7 +52,7 @@ export function WorkoutList({ day, onArrange }: WorkoutListProps) {
         height: sizes.exercise(exercise.name),
         handle: 'plain',
         content: <ExerciseContent exercise={exercise} target={item.target} repeats={repeats} />,
-        onPress: () => latest.current.navigate('ExerciseItem', { day, itemId: item.id }),
+        onPress: () => latest.current.navigate('ExerciseItem', { day, slot, itemId: item.id }),
       });
       if (index === gaps.length) return;
       const rest = gaps[index];
@@ -63,7 +66,7 @@ export function WorkoutList({ day, onArrange }: WorkoutListProps) {
               label: `${text}, after ${exercise.name}`,
               hint: 'Opens it to change or delete',
               handle: 'quiet',
-              onPress: () => latest.current.navigate('Rest', { day, itemId: rest.id }),
+              onPress: () => latest.current.navigate('Rest', { day, slot, itemId: rest.id }),
             }
           : {
               label: `Add rest after ${exercise.name}`,
@@ -77,7 +80,7 @@ export function WorkoutList({ day, onArrange }: WorkoutListProps) {
       });
     });
     return rows;
-  }, [items, exercises, repeatOf, targetInWords, sizes, day]);
+  }, [items, exercises, repeatOf, targetInWords, sizes, day, slot]);
 
   return (
     <View accessibilityLabel="Workout">
@@ -90,11 +93,12 @@ export function WorkoutList({ day, onArrange }: WorkoutListProps) {
         }}
       />
       <View style={styles.buttons}>
-        <Button label="Add exercise" onPress={() => navigate('ChooseExercise', { day })} />
+        <Button label="Add exercise" onPress={() => navigate('ChooseExercise', { day, slot })} />
         <Button
           label={workout?.time ? 'Change time' : 'Set a time'}
-          onPress={() => navigate('WorkoutTime', { day })}
+          onPress={() => navigate('WorkoutTime', { day, slot })}
         />
+        <Button label="Add another workout" onPress={onAddAnother} />
       </View>
     </View>
   );

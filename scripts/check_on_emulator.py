@@ -17,7 +17,7 @@ from pathlib import Path
 
 APP = "com.henryarmando.exerciser"
 WELCOME_BUTTON = "Got it"  # Dismisses the welcome, which is then never shown again
-TABS = ["Calendar", "Exercises", "Today", "Reports", "Settings"]
+TABS = ["Calendar", "Exercises", "Today", "Goals", "Reports"]
 
 
 def adb(*args, check=True):
@@ -160,7 +160,8 @@ def main(new, previous=None):
         print(f"All tabs open in {mode} mode")
 
     version = json.loads(Path("package.json").read_text())["version"]
-    open_tab("Settings")
+    open_tab("Today")
+    tap("Settings")
     wait_for(f"Version {version}")
     print(f"Version {version} is installed")
 

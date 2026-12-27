@@ -23,5 +23,5 @@ export const go = (phone: FakePhone, readings: (Reading | null)[]) =>
     }
   });
 
-export const done = (phone: FakePhone) => saved(phone).sessions[DAY];
+export const done = (phone: FakePhone) => saved(phone).sessions[DAY]?.[0];
 export const progress = (phone: FakePhone) => saved(phone).sessionInProgress;

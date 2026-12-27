@@ -18,7 +18,7 @@ async function reopen({ phone, app }: App, now: string): Promise<App> {
 
 const TWO_SETS = exercise(6, 4, { type: 'reps', amount: 8, sets: 2 }, 20);
 const isNotAsked = () => expect(screen.queryByRole('header', { name: OFFER })).toBeNull();
-const session = (phone: FakePhone, day = DAY) => saved(phone).sessions[day];
+const session = (phone: FakePhone, day = DAY) => saved(phone).sessions[day]?.[0];
 
 test('a Session cut off by a restart is offered, and carries on paused at the same item', async () => {
   const first = await start([PUSH_UPS, rest(9, 30), PLANK, RUN]);
@@ -244,6 +244,7 @@ describe('Once its day is over', () => {
 describe('If its day already has a Session', () => {
   const done = (sets: object[]) => ({
     day: DAY,
+    slot: 0,
     startedAt: 0,
     duration: 500,
     endedEarly: null,
@@ -257,7 +258,7 @@ describe('If its day already has a Session', () => {
     const first = await start([PUSH_UPS, PLANK]);
     await passTime(first.phone, 10);
     await tap('Complete exercise');
-    first.phone.storage.write(JSON.stringify({ ...saved(first.phone), sessions: { [DAY]: done(sets) } }));
+    first.phone.storage.write(JSON.stringify({ ...saved(first.phone), sessions: { [DAY]: [done(sets)] } }));
     const { phone } = await reopen(first, '2026-12-25T08:00');
     expect(session(phone).duration).toBe(duration);
     expect(saved(phone).sessionInProgress).toBeNull();

@@ -66,8 +66,10 @@ test('a Workout is guided from the starting countdown to the end, and is saved',
   const { sessions, sessionInProgress } = saved(phone);
   expect(sessionInProgress).toBeNull();
   expect(Object.keys(sessions)).toEqual(['2026-12-24']);
-  expect(sessions['2026-12-24']).toEqual({
+  expect(sessions['2026-12-24']).toHaveLength(1);
+  expect(sessions['2026-12-24'][0]).toEqual({
     day: '2026-12-24',
+    slot: 0,
     startedAt: new Date('2026-12-24T09:00').getTime(),
     duration: 808,
     endedEarly: null,
@@ -356,9 +358,9 @@ describe('While it runs', () => {
     await passTime(phone, 1);
     await tap('Done');
 
-    const { sessions, workouts } = saved(phone);
-    expect(workouts).toEqual({});
-    expect(sessions['2026-12-24'].items.map(({ name }: { name?: string }) => name)).toEqual([
+    const { sessions, plans } = saved(phone);
+    expect(plans[0].workouts).toEqual({});
+    expect(sessions['2026-12-24'][0].items.map(({ name }: { name?: string }) => name)).toEqual([
       'Plank', undefined, 'Push-ups',
     ]);
   });

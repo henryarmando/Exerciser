@@ -24,12 +24,12 @@ import { ResultRow } from './DayResults';
  * the day it was opened for, even past midnight.
  */
 export function HandLogScreen({ route, navigation }: NativeStackScreenProps<Screens, 'HandLog'>) {
-  const { day, changed } = route.params;
+  const { day, slot, changed } = route.params;
   const colors = useColors();
   const { settings } = useSettings();
   const { find } = useExercises();
-  const { workout } = usePlan(day);
-  const { logged, log, remove, newId } = useHandLog(day);
+  const { workout } = usePlan(day, slot);
+  const { logged, log, remove, newId } = useHandLog(day, slot);
   const { amountFrom, textsFor } = useAmounts();
   // Kept as they were, so the form doesn't change while it closes
   const [original] = useState(logged);
@@ -135,11 +135,11 @@ export function HandLogScreen({ route, navigation }: NativeStackScreenProps<Scre
           key={item.id}
           item={item}
           hint="Opens it to change or remove"
-          onPress={() => navigation.navigate('HandLogItem', { day, item })}
+          onPress={() => navigation.navigate('HandLogItem', { day, slot, item })}
         />
       ))}
       <View style={styles.add}>
-        <Button label="Add exercise" onPress={() => navigation.navigate('ChooseExercise', { day, logAs: newId(items) })} />
+        <Button label="Add exercise" onPress={() => navigation.navigate('ChooseExercise', { day, slot, logAs: newId(items) })} />
       </View>
       <AmountFields
         measure="time"

@@ -107,6 +107,7 @@ const sessionItem = kinds({
 });
 const session = shape({
   day: isDay,
+  slot: isIndex,
   startedAt: orNull(isMoment),
   duration: isLength,
   endedEarly: orNull(shape({ reason: orNull(is('string')) })),
@@ -116,6 +117,7 @@ const session = shape({
 const place = { item: isIndex, set: isIndex };
 const sessionInProgress = shape({
   day: isDay,
+  slot: isIndex,
   startedAt: isMoment,
   items: someOf(sessionItem),
   part: kinds({
@@ -137,9 +139,9 @@ const hasRightShape = shape({
   exercises: listOf(exercise),
   nextExerciseId: isId,
   deletedExercises: listOf(exercise),
-  workouts: byDay(workout),
-  repeatingItems: listOf(repeatingItem),
-  usualTimes: listOf(usualTime),
+  plans: someOf(
+    shape({ workouts: byDay(workout), repeatingItems: listOf(repeatingItem), usualTimes: listOf(usualTime) }),
+  ),
   nextItemId: isId,
   settings: shape({
     units: shape({ distance: oneOf(DISTANCE_UNITS), weight: oneOf(WEIGHT_UNITS) }),
@@ -149,7 +151,7 @@ const hasRightShape = shape({
     streakRules: someOf(shape({ from: orNull(isDay), rule: oneOf(STREAK_RULES) })),
     reminders: shape({ workout: is('boolean'), evening: is('boolean'), eveningTime: isTime }),
   }),
-  sessions: byDay(session),
+  sessions: byDay(someOf(session)),
   sessionInProgress: orNull(sessionInProgress),
   goals: listOf(
     shape({
@@ -165,9 +167,11 @@ const hasRightShape = shape({
 
 /** What one part says about another: every Exercise can be found, and no id will be given out twice. */
 function fitsTogether(data: SavedData) {
-  const { exercises, deletedExercises, workouts, repeatingItems, sessions, sessionInProgress, goals, settings } = data;
+  const { exercises, deletedExercises, plans, sessions, sessionInProgress, goals, settings } = data;
   const known = new Set([...exercises, ...deletedExercises].map(({ id }) => id));
-  const lists = [...Object.values(workouts), ...Object.values(sessions), ...(sessionInProgress ? [sessionInProgress] : [])];
+  const repeatingItems = plans.flatMap((plan) => plan.repeatingItems);
+  const workouts = plans.flatMap((plan) => Object.values(plan.workouts));
+  const lists = [...workouts, ...Object.values(sessions).flat(), ...(sessionInProgress ? [sessionInProgress] : [])];
   const isKnown = ({ exerciseId }: { exerciseId: number }) => known.has(exerciseId);
   const areUnique = (all: { id: number }[]) => new Set(all.map(({ id }) => id)).size === all.length;
   const isFree = (next: number) => (id: number) => id < next;
@@ -184,7 +188,9 @@ function fitsTogether(data: SavedData) {
         items.every((each) => isFree(data.nextItemId)(each.id) && (each.kind === 'rest' || isKnown(each))),
     ) &&
     goals.every(isKnown) &&
-    Object.entries(sessions).every(([day, each]) => each.day === day) &&
+    Object.entries(sessions).every(
+      ([day, all]) => all.every((each) => each.day === day) && new Set(all.map(({ slot }) => slot)).size === all.length,
+    ) &&
     settings.streakRules[0].from === null && // Without it, days before the first choice have no rule
     (sessionInProgress === null || isSomewhere(sessionInProgress))
   );

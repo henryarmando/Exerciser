@@ -15,6 +15,8 @@ import type { ExerciseItem, RestItem } from '../plan/workout';
 export interface Session {
   /** The day it started, even if it ran past midnight. */
   day: Day;
+  /** Which of the day's Workouts it carried out, counted from 0. One that wasn't planned has a slot of its own. */
+  slot: number;
   /** Null for a Hand-Logged Session, because nobody noted it. */
   startedAt: number | null;
   /** In seconds, without the time it was paused. */
@@ -112,11 +114,29 @@ export const isDistanceMissing = ({ sets, mayBeOff }: Result) =>
 const setsDone = ({ items }: Pick<Session, 'items'>) =>
   items.reduce((total, item) => total + (item.kind === 'exercise' ? item.result.sets.length : 0), 0);
 
-/** Adds a Session to those of other days. If its day already has one in which as much was done, that one stays. */
-export function withSession(sessions: Record<Day, Session>, session: Session): Record<Day, Session> {
-  const existing = sessions[session.day];
+type Sessions = Record<Day, Session[]>;
+
+/** The Session of one of a day's Workouts, if there is one. */
+export const sessionIn = (sessions: Sessions, day: Day, slot: number) =>
+  sessions[day]?.find((session) => session.slot === slot);
+
+/** Puts a Session in its slot, instead of one that is there. */
+export function putSession(sessions: Sessions, session: Session): Sessions {
+  const others = (sessions[session.day] ?? []).filter(({ slot }) => slot !== session.slot);
+  return { ...sessions, [session.day]: [...others, session].sort((a, b) => a.slot - b.slot) };
+}
+
+export function withoutSession(sessions: Sessions, day: Day, slot: number): Sessions {
+  const { [day]: ofDay = [], ...others } = sessions;
+  const left = ofDay.filter((session) => session.slot !== slot);
+  return left.length > 0 ? { ...others, [day]: left } : others;
+}
+
+/** Adds a Session to the others. If its slot already has one in which as much was done, that one stays. */
+export function withSession(sessions: Sessions, session: Session): Sessions {
+  const existing = sessionIn(sessions, session.day, session.slot);
   const isWorthMore = existing && hasResults(existing) && setsDone(existing) >= setsDone(session);
-  return isWorthMore ? sessions : { ...sessions, [session.day]: session };
+  return isWorthMore ? sessions : putSession(sessions, session);
 }
 
 /** What came to an end: only a timer, or also the last Set of an Exercise, or also the whole Workout. */
@@ -137,9 +157,10 @@ export const SEEMS_ABANDONED = 60 * 60 * 1000;
 export const isInProgress = (session: SessionInProgress | Session): session is SessionInProgress =>
   'part' in session;
 
-export function begin(day: Day, items: SessionItem[], now: number): SessionInProgress {
+export function begin(day: Day, slot: number, items: SessionItem[], now: number): SessionInProgress {
   return {
     day,
+    slot,
     startedAt: now,
     items,
     part: { kind: 'countdown', seconds: STARTING_COUNTDOWN },
@@ -403,9 +424,9 @@ function moveOn(session: SessionInProgress, items: SessionItem[], next: Part | n
   };
 }
 
-function finished({ day, startedAt, pausedAt, pausedFor }: SessionInProgress, items: SessionItem[], at: number): Session {
+function finished({ day, slot, startedAt, pausedAt, pausedFor }: SessionInProgress, items: SessionItem[], at: number): Session {
   const duration = ((pausedAt ?? at) - startedAt - pausedFor) / 1000;
-  return { day, startedAt, duration, endedEarly: null, handLogged: false, items };
+  return { day, slot, startedAt, duration, endedEarly: null, handLogged: false, items };
 }
 
 /** Records the Set going on now, which ends at this moment. */

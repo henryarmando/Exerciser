@@ -304,7 +304,7 @@ describe('Changing an item', () => {
     const { close } = await openApp(phone);
     await tap('Got it');
     const saved = JSON.parse(phone.storage.read()!);
-    saved.workouts['2026-12-24'] = { time: null, items: [stored(1, 16, { type: 'distance', amount: 5000 })] };
+    saved.plans[0].workouts['2026-12-24'] = { time: null, items: [stored(1, 16, { type: 'distance', amount: 5000 })] };
     phone.storage.write(JSON.stringify(saved));
     await close();
     await openApp(phone);
@@ -313,7 +313,7 @@ describe('Changing an item', () => {
     await type('Sets', '2');
     await tap('Save');
     expect(workout()).toEqual(['Run, 3.11 miles, 2 sets']);
-    expect(JSON.parse(phone.storage.read()!).workouts['2026-12-24'].items[0].target.amount).toBe(5000);
+    expect(JSON.parse(phone.storage.read()!).plans[0].workouts['2026-12-24'].items[0].target.amount).toBe(5000);
   });
 
   test('cancelling changes nothing', async () => {
@@ -456,8 +456,9 @@ describe('Deleting an Exercise from the library', () => {
     await add('Squats', { 'Number of reps': '15' });
     // Planning ahead has no screen yet, so tomorrow's plan is written the way the app stores it
     const saved = JSON.parse(phone.storage.read()!);
-    saved.workouts['2026-12-25'] = { time: null, items: [stored(50, 6), stored(51, 1)] };
-    saved.workouts['2026-12-24'] = { time: null, items: [stored(52, 6)] };
+    const { workouts } = saved.plans[0];
+    workouts['2026-12-25'] = { time: null, items: [stored(50, 6), stored(51, 1)] };
+    workouts['2026-12-24'] = { time: null, items: [stored(52, 6)] };
     phone.storage.write(JSON.stringify(saved));
     await close();
 

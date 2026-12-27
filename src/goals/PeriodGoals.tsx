@@ -34,7 +34,7 @@ export function PeriodGoals({ sessions, period, today }: { sessions: Session[]; 
     <Section title="Goals">
       {isNew && (
         <Words size={16} color={colors.quietText} style={{ marginTop: 6, marginLeft: 4, lineHeight: 23 }}>
-          No goals yet. To set one, open an exercise in Exercises and tap "Goals and progress".
+          No goals yet. You can set one in Goals.
         </Words>
       )}
       {rows.map(({ exercise, progress }) => (

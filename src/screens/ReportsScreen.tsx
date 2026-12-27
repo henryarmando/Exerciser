@@ -197,12 +197,12 @@ function EndedEarly({ sessions, today }: { sessions: Session[]; today: Day }) {
   if (ended.length === 0) return null;
   return (
     <Section title="Ended early">
-      {(isWhole ? ended : ended.slice(0, LATEST)).map(({ day, endedEarly, items }) => {
+      {(isWhole ? ended : ended.slice(0, LATEST)).map(({ day, slot, endedEarly, items }) => {
         const name = dayInWordsFrom(today, day);
         const reason = endedEarly!.reason ?? 'No reason given';
         const done = `${items.filter(isFinished).length} of ${countExercises(items)} finished`;
         return (
-          <View key={day} accessible accessibilityLabel={`${name}. ${reason}. ${done}`} style={styles.ended}>
+          <View key={`${day} ${slot}`} accessible accessibilityLabel={`${name}. ${reason}. ${done}`} style={styles.ended}>
             <Words size={18} weight="bold">
               {name}
             </Words>

@@ -18,19 +18,19 @@ export function ExerciseHistory({ sessions, today }: { sessions: Session[]; toda
   const colors = useColors();
   const resultInWords = useResultInWords();
   const [isWhole, setWhole] = useState(false);
-  const times = [...sessions].reverse().flatMap(({ day, items }) =>
+  const times = [...sessions].reverse().flatMap(({ day, slot, items }) =>
     items
       .filter((item): item is SessionExercise => item.kind === 'exercise' && item.result.sets.length > 0)
-      .map((item) => ({ day, item })),
+      .map((item) => ({ day, slot, item })),
   );
   if (times.length === 0) return null;
   return (
     <Section title="History">
-      {(isWhole ? times : times.slice(0, FIRST)).map(({ day, item }) => {
+      {(isWhole ? times : times.slice(0, FIRST)).map(({ day, slot, item }) => {
         const name = dayInWordsFrom(today, day);
         return (
           <View
-            key={`${day} ${item.id}`}
+            key={`${day} ${slot} ${item.id}`}
             accessible
             accessibilityLabel={`${name}, ${resultInWords(item)}`}
             style={styles.row}

@@ -18,6 +18,8 @@ interface TabScreenProps {
   subtitle?: string;
   /** Sits at the right of the header. */
   action?: ReactNode;
+  /** Sits below that, beside the subtitle. */
+  corner?: ReactNode;
   /** Stays in reach at the bottom while the content scrolls. */
   footer?: ReactNode;
   children: ReactNode;
@@ -30,7 +32,7 @@ function shapeOf({ length }: string, fontScale: number) {
 }
 
 /** A coral header with its curved lower edge, and the screen's content below. */
-export function TabScreen({ title, subtitle, action, footer, children }: TabScreenProps) {
+export function TabScreen({ title, subtitle, action, corner, footer, children }: TabScreenProps) {
   const colors = useColors();
   const { top } = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
@@ -71,9 +73,12 @@ export function TabScreen({ title, subtitle, action, footer, children }: TabScre
             {action}
           </View>
           {subtitle && (
-            <Words size={17} color={ink} style={styles.subtitle}>
-              {subtitle}
-            </Words>
+            <View style={styles.under}>
+              <Words size={17} color={ink} style={styles.subtitle}>
+                {subtitle}
+              </Words>
+              {corner}
+            </View>
           )}
         </View>
       </View>
@@ -113,7 +118,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingLeft: 26, paddingRight: 24 },
   title: { flex: 1 },
-  subtitle: { paddingLeft: 26, paddingRight: 24 },
+  under: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingLeft: 26, paddingRight: 24 },
+  subtitle: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 24 },
   footer: { paddingHorizontal: 24, paddingTop: 12, gap: 10 },
 });

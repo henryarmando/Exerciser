@@ -26,14 +26,10 @@ export function useExercises() {
     },
     /** Also takes it out of today's and later plans, and ends its Repeats and Goals. */
     remove(id: number) {
-      const { workouts, repeatingItems, usualTimes, nextItemId } = withoutExercise(data, id, today);
       save({
         exercises: exercises.filter((exercise) => exercise.id !== id),
         deletedExercises: [...deletedExercises, ...exercises.filter((exercise) => exercise.id === id)],
-        workouts,
-        repeatingItems,
-        usualTimes,
-        nextItemId,
+        ...withoutExercise(data, id, today),
         goals: withoutGoalsOf(goals, id, today),
       });
     },

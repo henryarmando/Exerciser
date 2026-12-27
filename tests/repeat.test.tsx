@@ -748,7 +748,7 @@ describe('What is stored', () => {
     await tap('Plank, 1 minute, 1 set');
     await choose('radio', 'Weekly');
     await tap('Save');
-    expect(saved(phone).workouts['2026-12-22']).toMatchObject(workouts['2026-12-22']);
+    expect(saved(phone).plans[0].workouts['2026-12-22']).toMatchObject(workouts['2026-12-22']);
     expect(workout()).toEqual([...today.slice(0, 2), 'Plank, 1 minute, 1 set, repeats weekly']);
     expect(await workoutOnceItIs(phone, '2026-12-31')).toEqual([
       'Plank, 1 minute, 1 set', REST('Plank', 75), 'Plank, 1 minute, 1 set, repeats weekly',

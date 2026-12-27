@@ -29,7 +29,7 @@ export function watchForReachedGoals(saved: SavedDataStore, clock: Phone['clock'
       ({ goal, period, isReached }) =>
         isReached &&
         !(goal.celebratedOn && isIn(period, goal.celebratedOn)) &&
-        !goalProgressIn(period, goal, sessionsOf(Object.values(old.sessions), goal.exerciseId)).isReached,
+        !goalProgressIn(period, goal, sessionsOf(Object.values(old.sessions).flat(), goal.exerciseId)).isReached,
     );
     if (newly.length === 0) return;
     reached = [...reached, ...newly];
@@ -69,7 +69,7 @@ function recentGoals({ goals, sessions, settings }: SavedData, today: Day): Goal
     const yesterdays = periodOf(kind, dayBefore(today), settings.weekStart);
     return current.first === yesterdays.first ? [current] : [yesterdays, current];
   }).flatMap((period) =>
-    goalsOf(goals, period).map((goal) => goalProgressIn(period, goal, sessionsOf(Object.values(sessions), goal.exerciseId))),
+    goalsOf(goals, period).map((goal) => goalProgressIn(period, goal, sessionsOf(Object.values(sessions).flat(), goal.exerciseId))),
   );
 }
 

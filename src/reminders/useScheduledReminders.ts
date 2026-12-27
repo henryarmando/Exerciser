@@ -34,7 +34,7 @@ export function useScheduledReminders() {
 }
 
 /** A Session is saved every few seconds, which mostly changes nothing here. */
-const dependsOn = ({ workouts, repeatingItems, usualTimes, settings, sessions, sessionInProgress }: SavedData) => [
-  workouts, repeatingItems, usualTimes, settings, sessions,
+const dependsOn = ({ plans, settings, sessions, sessionInProgress }: SavedData) => [
+  plans, settings, sessions,
   sessionInProgress?.day, sessionInProgress?.items, sessionInProgress?.partStartedAt,
 ];

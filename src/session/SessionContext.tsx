@@ -5,7 +5,7 @@ import { useExercises } from '../exercises/useExercises';
 import { useShowing, useWhileShowing } from '../look/Showing';
 import { usePhone } from '../phone/PhoneContext';
 import type { Day } from '../plan/day';
-import { workoutOn } from '../plan/plan';
+import { planIn, workoutOn } from '../plan/plan';
 import type { SessionItem } from './session';
 import { createSessionRunner, type SessionRunner } from './sessionRunner';
 
@@ -56,11 +56,12 @@ export function useSession() {
     correct: runner.correct,
     unlessDoubleTap: runner.unlessDoubleTap,
     unlessJustMoved: runner.unlessJustMoved,
-    /** Starts a day's Workout as it is planned now. Says whether it did. */
-    start(day: Day) {
-      const planned = workoutOn(saved.current(), day)?.items ?? [];
+    /** Starts one of a day's Workouts as it is planned now. Says whether it did. */
+    start(day: Day, slot: number) {
+      const planned = workoutOn(planIn(saved.current(), slot), day)?.items ?? [];
       return runner.start(
         day,
+        slot,
         planned.map((item): SessionItem => {
           if (item.kind === 'rest') return { ...item, skipped: false };
           const { name, category } = find(item.exerciseId);

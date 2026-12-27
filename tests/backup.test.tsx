@@ -228,7 +228,7 @@ describe('Restoring over data', () => {
     // Later changes are made to the restored data
     await add('TRX rows', { 'Number of reps': '5' });
     expect(saved(phone).exercises).toHaveLength(4);
-    expect(saved(phone).workouts['2026-12-24'].items.map(({ id }: { id: number }) => id)).toEqual([1, 9, 2, 51, 50]);
+    expect(saved(phone).plans[0].workouts['2026-12-24'].items.map(({ id }: { id: number }) => id)).toEqual([1, 9, 2, 51, 50]);
   });
 
   test('what is there can be saved first', async () => {
@@ -294,8 +294,8 @@ describe('A backup made during a workout', () => {
     await tap('Resume');
     await passTime(phone, 60);
     isDoing('Workout complete');
-    expect(saved(phone).sessions['2026-12-24'].duration).toBeLessThanOrEqual(73); // 13 + 60, with nothing of the 500
-    expect(saved(phone).sessions['2026-12-24'].duration).toBeGreaterThan(60);
+    expect(saved(phone).sessions['2026-12-24'][0].duration).toBeLessThanOrEqual(73); // 13 + 60, with nothing of the 500
+    expect(saved(phone).sessions['2026-12-24'][0].duration).toBeGreaterThan(60);
   });
 
   test('is kept as ended early on a later day', async () => {
@@ -307,7 +307,7 @@ describe('A backup made during a workout', () => {
     await tap('Replace everything');
     isDoing('All restored');
     expect(saved(phone).sessionInProgress).toBeNull();
-    expect(saved(phone).sessions['2026-12-24']).toMatchObject({
+    expect(saved(phone).sessions['2026-12-24'][0]).toMatchObject({
       endedEarly: { reason: null },
       items: [{ result: { sets: [{ reps: 10 }] } }, { result: { sets: [] } }],
     });
@@ -319,7 +319,7 @@ describe('Saving a backup', () => {
     const phone = fakePhone({ now: '2026-12-24T23:59', stored: planned(PLANK) });
     await openApp(phone);
     const file = JSON.parse(await backUp(phone));
-    expect(file).toMatchObject({ exerciserBackup: 1, madeOn: '2026-12-24', madeAt: '23:59', data: { version: 13 } });
+    expect(file).toMatchObject({ exerciserBackup: 1, madeOn: '2026-12-24', madeAt: '23:59', data: { version: 14 } });
     expect(file.checksum).toBe(crc32(Buffer.from(JSON.stringify(file.data), 'utf16le')));
     expect(phone.storage.read()).toBe(planned(PLANK)); // Saving a backup changes nothing
   });
@@ -380,7 +380,7 @@ describe("A file that can't be restored is explained, and changes nothing", () =
   const UNRELATED = /isn't an Exerciser backup/;
 
   test.each<[string, Parameters<FakePhone['whenOpening']>[0], RegExp]>([
-    ['data of a newer version', backupWith({ version: 14, anything: true }), NEWER],
+    ['data of a newer version', backupWith({ version: 15, anything: true }), NEWER],
     ['a newer kind of backup', backupWith(data(), { exerciserBackup: 2 }), NEWER],
     ['one cut short', GOOD.slice(0, -40), DAMAGED],
     ['one with a changed number', GOOD.replace('"amount":10', '"amount":90'), DAMAGED],
@@ -411,6 +411,11 @@ describe("A file that can't be restored is explained, and changes nothing", () =
     session({
       items: [{ ...RUN, name: 'Run', category: 'Cardio', skipped: false, result: { sets: [{ distance: 800 }], weight: null, ...marks } }],
     });
+  /** The parts that differ from what `data` has, as this version stores them. */
+  const current = () => ({
+    version: 14, plans: [{ workouts: {}, repeatingItems: [], usualTimes: [] }], sessions: {}, sessionInProgress: null, goals: [],
+    settings: { ...data().settings, reminders: { workout: true, evening: true, eveningTime: '19:00' } },
+  });
   const planOf = (item: object) => ({ workouts: { '2026-12-24': { time: null, items: [item] } } });
   test.each<[string, object]>([
     ['no exercises', { exercises: undefined }],
@@ -424,6 +429,11 @@ describe("A file that can't be restored is explained, and changes nothing", () =
     ['an unknown kind of item', planOf({ id: 1, kind: 'constructor' })],
     ['ids that would be given out again', { nextItemId: 2 }],
     ['a session on another day than its own', { sessions: session({ day: '2026-12-21' }) }],
+    ['two sessions of the same workout', {
+      ...current(),
+      sessions: { '2026-12-22': [0, 0].map((slot) => ({ ...session({ slot })['2026-12-22'] })) },
+    }],
+    ['no plans', { ...current(), plans: [] }],
     ['a session without items', { sessions: session({ items: null }) }],
     ['a poor signal that is neither there nor not', { sessions: withRun({ mayBeOff: 'yes' }) }],
     ['a run half broken off', { sessions: withRun({ brokenOff: 0 }) }],
@@ -456,6 +466,12 @@ describe("A file that can't be restored is explained, and changes nothing", () =
     expect(
       screen.getByRole('button', { name: 'Run, 0.5 miles, not finished. GPS was weak. Check the distance' }),
     ).toBeVisible();
+  });
+
+  test('and so is a day with two workouts', async () => {
+    const sessions = { '2026-12-22': [0, 1].map((slot) => session({ slot })['2026-12-22']) };
+    await restoreOnNewPhone(backupWith({ ...data(), ...current(), sessions }));
+    isDoing('All restored');
   });
 
   test('another file can be chosen after it, and choosing none changes nothing', async () => {

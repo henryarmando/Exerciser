@@ -6,6 +6,9 @@ import { Icon, type IconName } from './Icon';
 import { useColors } from './theme';
 import { Words } from './Words';
 
+/** Reached from Today instead, because a sixth tab would leave the names too little room. */
+const NOT_HERE = 'Settings';
+
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const colors = useColors();
   const { bottom } = useSafeAreaInsets();
@@ -15,6 +18,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
       style={[styles.bar, { backgroundColor: colors.ground, paddingBottom: bottom + 14 }]}
     >
       {state.routes.map((route, index) => {
+        if (route.name === NOT_HERE) return null;
         const isSelected = index === state.index;
         const color = isSelected ? colors.selectedTabText : colors.text;
         return (

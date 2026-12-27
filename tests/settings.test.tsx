@@ -11,7 +11,7 @@ async function setTo(...choices: string[]) {
   await openTab('Today');
 }
 
-const storedWorkouts = (phone: FakePhone) => JSON.parse(phone.storage.read()!).workouts;
+const storedWorkouts = (phone: FakePhone) => JSON.parse(phone.storage.read()!).plans[0].workouts;
 
 describe('Units', () => {
   test('are miles and pounds until changed, and stay changed after reopening', async () => {
