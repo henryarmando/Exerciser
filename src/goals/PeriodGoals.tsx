@@ -8,10 +8,11 @@ import { useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import type { Period } from '../periods/period';
 import type { Day } from '../plan/day';
+import { sessionsOf } from '../reports/totals';
 import type { Session } from '../session/session';
 import { goalsOf } from './goal';
 import { GoalRow } from './GoalRow';
-import { amountsOf, progressOf } from './progress';
+import { goalProgressIn } from './progress';
 import { useGoals } from './useGoals';
 
 /** How the Goals for the week, month or year being looked at are going, or went. A day has none. */
@@ -22,7 +23,10 @@ export function PeriodGoals({ sessions, period, today }: { sessions: Session[]; 
   const { find } = useExercises();
   const isOver = period.last < today;
   const rows = goalsOf(goals, period)
-    .map((goal) => ({ exercise: find(goal.exerciseId), progress: progressOf(goal, period, amountsOf(sessions, goal)) }))
+    .map((goal) => ({
+      exercise: find(goal.exerciseId),
+      progress: goalProgressIn(period, goal, sessionsOf(sessions, goal.exerciseId)),
+    }))
     .sort((a, b) => a.exercise.name.localeCompare(b.exercise.name));
   const isNew = goals.length === 0 && period.kind !== 'day' && !isOver;
   if (rows.length === 0 && !isNew) return null;
