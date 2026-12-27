@@ -23,6 +23,8 @@ npm run preview      # the app in a browser, for looking at screens
 - `modules/locked-phone` is the phone layer's own Android code, for what must keep working with the screen locked. `scripts/make_sounds.py` makes its sounds.
 - `src/session` is the logic for timers and measuring distance.
 - `src/exercises` is the library of Exercises, and the ones it starts with.
+- `src/plan` is the Workout of each day: its items, their order, its time and how long it takes.
+- `src/amounts` turns stored amounts into words, and typed ones into stored amounts.
 - `src/data` is what the app keeps, and its version.
 - `src/screens` and `src/look` are the five tabs and the Modern look they share.
 - `tests` uses the whole app through the screen, on the fake phone in `fakePhone.ts`. Start from `app.test.tsx`.

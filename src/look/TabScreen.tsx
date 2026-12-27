@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useMemo, type ReactNode } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedRef, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Appear } from './Appear';
+import { ScrollingContext } from './scrolling';
 import { coral, ink, useColors } from './theme';
 import { Words } from './Words';
 
@@ -25,8 +27,13 @@ export function TabScreen({ title, subtitle, action, footer, children }: TabScre
   const colors = useColors();
   const { top } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const view = useAnimatedRef<Animated.ScrollView>();
+  const offset = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler(({ contentOffset }) => offset.set(contentOffset.y));
   const edge = top + HEADER_EDGE;
   const dip = edge + CURVE;
+  const height = useSharedValue(0);
+  const scrolling = useMemo(() => ({ view, offset, top: dip, height }), [view, offset, dip, height]);
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.ground }]}>
@@ -60,9 +67,16 @@ export function TabScreen({ title, subtitle, action, footer, children }: TabScre
         </View>
       </View>
       <Appear>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
+        <Animated.ScrollView
+          ref={view}
+          onLayout={({ nativeEvent }) => height.set(nativeEvent.layout.height)}
+          onScroll={onScroll}
+          scrollEventThrottle={1}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <ScrollingContext.Provider value={scrolling}>{children}</ScrollingContext.Provider>
+        </Animated.ScrollView>
         {footer && <View style={styles.footer}>{footer}</View>}
       </Appear>
     </View>

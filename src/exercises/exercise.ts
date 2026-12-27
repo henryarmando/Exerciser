@@ -3,6 +3,7 @@ export type Category = (typeof CATEGORIES)[number];
 
 export const TRACKING_TYPES = ['reps', 'time', 'distance'] as const;
 export type TrackingType = (typeof TRACKING_TYPES)[number];
+export const trackingLabels: Record<TrackingType, string> = { reps: 'Reps', time: 'Time', distance: 'Distance' };
 
 export interface Exercise {
   /** Never reused, even after the Exercise is deleted. */
