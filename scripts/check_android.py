@@ -365,6 +365,8 @@ def gps_run():
     check("Location is off after the run", not location_requests(), location_requests())
     events, _ = audio_events()
     print("AUDIO EVENTS\n" + "\n".join(line for _, _, line in events))
+    compare("The starting countdown beeps at 3, 2 and 1", [at for at, kind, _ in events if kind == "request" and started - 10 < at < started],
+            [started - 3, started - 2, started - 1])
     compare("A beep at 3, 2 and 1, and a sound at the end", [at for at, kind, _ in events if kind == "request" and at > started], [end - 3, end - 2, end - 1, end])
     compare("Other audio comes back", [at for at, kind, _ in events if kind == "abandon" and at > started + 10], [end + 1])
     walk.speed = 0
@@ -821,11 +823,20 @@ def press_save():
     time.sleep(1)
 
 
+def tap_file(name):
+    """The file itself, and not its name in the field below."""
+    wait_for(name, scroll=True)
+    place = min((place for text, _, place in nodes() if text == name), key=lambda place: place[1])
+    touch(place)
+    print("tapped the file", name, place)
+    time.sleep(2)
+
+
 def save_backup(over=None):
     tap("Save a backup", scroll=True)
     to_downloads()
     if over:
-        tap(over)
+        tap_file(over)
     picture("picker-downloads")
     press_save()
     if over:
@@ -838,8 +849,7 @@ def choose_backup(name):
     """From the Restore screen."""
     tap("Choose a backup")
     to_downloads()
-    tap(name, scroll=True)
-    time.sleep(2)
+    tap_file(name)
 
 
 def open_restore():
@@ -982,24 +992,55 @@ def backup_cut_off():
     check("The plan is still there", any(each.startswith("Plank, ") for each in shown()))
 
 
-def fill_storage():
-    free = int(sh("df -k /data | tail -1").split()[3])
-    print(sh(f"fallocate -l {max(0, free - 50000)}K /data/local/tmp/fill"))
-    print(sh("dd if=/dev/zero of=/data/local/tmp/fill2 bs=4096; dd if=/dev/zero of=/data/local/tmp/fill3 bs=512")[-600:])
+def fill_storage(leaving):
+    """Leaves this many kilobytes free."""
+    for number in range(4):
+        free = int(sh("df -k /data | tail -1").split()[3])
+        if free > leaving:
+            print(free, sh(f"fallocate -l {free - leaving}K /data/local/tmp/fill{number}"))
     print(sh("df -k /data"))
 
 
+def large_backup(data):
+    """The same with thousands of long Exercises, about 6 MB."""
+    first = data["exercises"][0]
+    start = data["nextExerciseId"]
+    more = [{**first, "id": start + n, "name": f"Exercise {n}", "description": f"{n} " + "long " * 400} for n in range(3000)]
+    data = {**data, "exercises": data["exercises"] + more, "nextExerciseId": start + len(more)}
+    text = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
+    checksum = zlib.crc32(text.encode("utf-16-le"))
+    return f'{{"exerciserBackup":1,"madeOn":"{local()[:10]}","madeAt":"09:00","checksum":{checksum},"data":{text}}}'
+
+
 def backup_no_space():
+    """A large backup, too, so that there can be room for the file but not for what goes in it."""
     empty_downloads()
     fresh()
     add("Plank", Minutes=0, Seconds=20)
     tap("Settings")
+    save_backup()
+    wait_for("✓ Saved*", scroll=True)
+    small = file_name()
+    open("large.json", "w").write(large_backup(check_file("A backup to make a large one of", small)))
+    print(adb("push", "large.json", f"{DOWNLOADS}/large.json").decode())
+    sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{DOWNLOADS}/large.json; rm '{DOWNLOADS}/{small}'")
+    time.sleep(3)
+    open_restore()
+    choose_backup("large.json")
+    tap("Replace everything", seconds=60)
+    if any_of("All restored", "Allow", seconds=60)[0] == "Allow":
+        tap("Allow")
+    tap("Go to today", seconds=60)
+    wait_for("Start workout")
+    check("A backup of 6 MB can be restored", True, f"{len(read_file('large.json'))} characters")
+    sh(f"rm {DOWNLOADS}/large.json")
+    tap("Settings")
     try:
         tap("Save a backup", scroll=True)
         to_downloads()
-        fill_storage()
+        fill_storage(leaving=3000)
         press_save()
-        found, _ = any_of("Not saved: there isn't*", "Not saved: something*", "✓ Saved*", "The file couldn't*", seconds=60, scroll=True)
+        found, _ = any_of("Not saved: there isn't*", "Not saved: something*", "Nothing was saved.", "✓ Saved*", "The file couldn't*", seconds=60, scroll=True)
         picture("no-space")
         check("It says that there isn't enough space", found == "Not saved: there isn't*", found)
         check("No file remains", not files(), files())
