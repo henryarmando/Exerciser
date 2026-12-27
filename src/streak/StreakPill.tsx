@@ -21,7 +21,7 @@ export function StreakPill({ streak }: { streak: number }) {
           {streak}
         </Words>
       )}
-      <Words size={14} color="#ffffff">
+      <Words size={14} color="#ffffff" maxFontSizeMultiplier={1.3}>
         {streak === 0 ? 'Ready for a\nnew streak' : 'day\nstreak'}
       </Words>
     </View>

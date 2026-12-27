@@ -24,16 +24,16 @@ interface TabScreenProps {
 }
 
 /** A name can be 60 letters long. Shrunk onto one line, that would be too small to read. */
-function shapeOf({ length }: string) {
+function shapeOf({ length }: string, fontScale: number) {
   if (length <= 14) return { size: 44, lines: 1 };
-  return length <= 30 ? { size: 28, lines: 2 } : { size: 21, lines: 3 };
+  return length <= 30 ? { size: 28, lines: 2 } : { size: 21, lines: fontScale > 1.2 ? 5 : 3 };
 }
 
 /** A coral header with its curved lower edge, and the screen's content below. */
 export function TabScreen({ title, subtitle, action, footer, children }: TabScreenProps) {
   const colors = useColors();
   const { top } = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const view = useAnimatedRef<Animated.ScrollView>();
   const offset = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler(({ contentOffset }) => offset.set(contentOffset.y));
@@ -43,7 +43,7 @@ export function TabScreen({ title, subtitle, action, footer, children }: TabScre
   const dip = edge + CURVE;
   const height = useSharedValue(0);
   const contentHeight = useSharedValue(0);
-  const shape = shapeOf(title);
+  const shape = shapeOf(title, fontScale);
   const scrolling = useMemo(() => ({ view, offset, top: dip, height }), [view, offset, dip, height]);
 
   return (

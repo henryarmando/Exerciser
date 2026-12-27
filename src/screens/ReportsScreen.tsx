@@ -128,7 +128,7 @@ function Figure({ value, name, spoken }: { value: string; name: string; spoken: 
       >
         {value}
       </Words>
-      <Words size={15} color={colors.quietText}>
+      <Words size={15} color={colors.quietText} maxFontSizeMultiplier={1.3}>
         {name}
       </Words>
     </View>

@@ -7,7 +7,7 @@ import { useAmounts } from '../amounts/useAmounts';
 import { Button } from './Button';
 import { TabScreen } from './TabScreen';
 import { fonts, ink, useColors } from './theme';
-import { largestScale, Words } from './Words';
+import { Words } from './Words';
 
 const FIELD_TEXT = 19;
 
@@ -52,7 +52,7 @@ export function Field({ style, ...props }: TextInputProps) {
   const colors = useColors();
   return (
     <TextInput
-      maxFontSizeMultiplier={largestScale(FIELD_TEXT)}
+      maxFontSizeMultiplier={1.35} // More, and two fields side by side would have no room for what is typed
       style={[styles.field, { backgroundColor: colors.softGround, borderColor: colors.handle, color: colors.text }, style]}
       {...props}
     />
@@ -153,6 +153,6 @@ const styles = StyleSheet.create({
   amounts: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   amount: { flex: 1 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  choice: { minHeight: 48, borderRadius: 24, paddingHorizontal: 20, justifyContent: 'center' },
+  choice: { minHeight: 48, borderRadius: 24, paddingHorizontal: 20, justifyContent: 'center', maxWidth: '100%' },
   missing: { textAlign: 'center' },
 });

@@ -46,6 +46,7 @@ export function Icon({ name, size, color }: { name: IconName; size: number; colo
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
+      style={{ flexShrink: 0 }}
     >
       {drawings[name]}
     </Svg>

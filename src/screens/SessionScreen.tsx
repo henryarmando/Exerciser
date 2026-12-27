@@ -2,7 +2,6 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { createContext, useContext, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { onTimer, restLength } from '../amounts/amounts';
@@ -12,7 +11,7 @@ import { useSavedData } from '../data/SavedDataContext';
 import { GoalsReached } from '../goals/GoalsReached';
 import { Arc } from '../look/Arc';
 import { Celebration } from '../look/Celebration';
-import { MoreBelow } from '../look/MoreBelow';
+import { FadingScroll } from '../look/FadingScroll';
 import { useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import { useAppearance } from '../phone/PhoneContext';
@@ -68,24 +67,15 @@ function Page({ footer, isFull = false, children }: PageProps) {
   const { top, bottom } = useSafeAreaInsets();
   const { timer } = useColors();
   const isTight = isFull || screenHeight - top - bottom < 780;
-  const offset = useSharedValue(0);
-  const height = useSharedValue(0);
-  const contentHeight = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler(({ contentOffset }) => offset.set(contentOffset.y));
   return (
     <TightContext.Provider value={isTight}>
-      <View style={styles.fill}>
-        <Animated.ScrollView
-          onLayout={({ nativeEvent }) => height.set(nativeEvent.layout.height)}
-          onContentSizeChange={(_, each) => contentHeight.set(each)}
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-          contentContainerStyle={[styles.content, { paddingTop: top + (isTight ? 16 : 32) }]}
-        >
-          {children}
-        </Animated.ScrollView>
-        <MoreBelow offset={offset} height={height} contentHeight={contentHeight} ground={timer.ground} arrow={timer.text} />
-      </View>
+      <FadingScroll
+        ground={timer.ground}
+        arrow={timer.text}
+        contentContainerStyle={[styles.content, { paddingTop: top + (isTight ? 16 : 32) }]}
+      >
+        {children}
+      </FadingScroll>
       <View style={[styles.footer, { gap: isTight ? 12 : 20, paddingBottom: bottom + (isTight ? 16 : 32) }]}>{footer}</View>
     </TightContext.Provider>
   );
@@ -169,11 +159,12 @@ function Heading({ title, subtitle }: { title: string; subtitle: string }) {
         size={title.length <= 16 ? 36 : title.length <= 32 ? 28 : 22}
         weight="bold"
         color={timer.text}
+        maxFontSizeMultiplier={LARGE_ENOUGH}
         style={[styles.centered, styles.title]}
       >
         {title}
       </Words>
-      <Words size={17} color={timer.text} style={styles.centered}>
+      <Words size={17} color={timer.text} maxFontSizeMultiplier={1.5} style={styles.centered}>
         {subtitle}
       </Words>
     </View>
@@ -478,7 +469,7 @@ function MainButton({ label, onPress }: ButtonProps) {
       onPress={onPress}
       style={({ pressed }) => [styles.main, isTight && styles.tightMain, { backgroundColor: timer.mainButton, opacity: pressed ? 0.7 : 1 }]}
     >
-      <Words size={28} weight="bold" color={timer.mainButtonText} style={styles.centered}>
+      <Words size={28} weight="bold" color={timer.mainButtonText} maxFontSizeMultiplier={1.1} style={styles.centered}>
         {label}
       </Words>
     </Pressable>
@@ -494,13 +485,15 @@ function SmallButton({ label, spoken, onPress }: ButtonProps) {
       onPress={onPress}
       style={({ pressed }) => [styles.small, { backgroundColor: timer.button, opacity: pressed ? 0.7 : 1 }]}
     >
-      <Words size={18} weight="bold" color={timer.buttonText} numberOfLines={1}>
+      <Words size={18} weight="bold" color={timer.buttonText} maxFontSizeMultiplier={LARGE_ENOUGH} numberOfLines={1}>
         {label}
       </Words>
     </Pressable>
   );
 }
 
+/** Text that is large already grows less here, because the time left must stay in sight above the buttons. */
+const LARGE_ENOUGH = 1.3;
 const ARC_ENDS = 165; // How far from its top the arc's ends are
 
 const styles = StyleSheet.create({

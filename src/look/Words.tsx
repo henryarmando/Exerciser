@@ -27,11 +27,11 @@ interface WordsProps extends TextProps {
 }
 
 /** Text in the app's typeface. */
-export function Words({ size, weight = 'medium', color, style, ...props }: WordsProps) {
+export function Words({ size, weight = 'medium', color, style, maxFontSizeMultiplier = largestScale(size), ...props }: WordsProps) {
   const colors = useColors();
   return (
     <Text
-      maxFontSizeMultiplier={largestScale(size)}
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       style={[{ fontFamily: fonts[weight], fontSize: size, color: color ?? colors.text }, style]}
       {...props}
     />

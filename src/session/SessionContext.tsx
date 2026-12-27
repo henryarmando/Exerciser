@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useState, useSyn
 
 import { useSavedDataStore } from '../data/SavedDataContext';
 import { useExercises } from '../exercises/useExercises';
-import { useIsShowing, useWhileShowing } from '../look/Showing';
+import { useShowing, useWhileShowing } from '../look/Showing';
 import { usePhone } from '../phone/PhoneContext';
 import type { Day } from '../plan/day';
 import { workoutOn } from '../plan/usePlan';
@@ -81,13 +81,14 @@ export function useRun() {
 export function useSessionTime() {
   const { clock } = usePhone();
   const runner = useRunner();
-  const isShowing = useIsShowing();
+  const showing = useShowing();
   const [, redraw] = useState(0);
   useEffect(() => {
-    if (!isShowing) return;
-    const again = () => redraw((count) => count + 1);
-    const stops = [clock.onTick(again), runner.onChange(again)];
+    const again = () => {
+      if (showing.isShowing()) redraw((count) => count + 1);
+    };
+    const stops = [clock.onTick(again), runner.onChange(again), showing.onChange(again)];
     return () => stops.forEach((stop) => stop());
-  }, [clock, runner, isShowing]);
+  }, [clock, runner, showing]);
   return runner.now();
 }

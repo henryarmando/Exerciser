@@ -5,7 +5,8 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Icon } from './Icon';
 
-const HEIGHT = 36;
+const FADE = 36;
+const ARROW = 26;
 
 interface MoreBelowProps {
   /** How far down it is scrolled, how much shows, and how much there is. */
@@ -21,24 +22,25 @@ interface MoreBelowProps {
 /** Lets the content fade out at the bottom of a scrolling view for as long as there is more of it. */
 export function MoreBelow({ offset, height, contentHeight, ground, arrow }: MoreBelowProps) {
   const id = useId();
+  const size = arrow ? FADE + ARROW : FADE;
   const style = useAnimatedStyle(() => {
     const left = height.get() === 0 ? 0 : contentHeight.get() - height.get() - offset.get();
-    return { opacity: Math.min(1, Math.max(0, left / HEIGHT)) };
+    return { opacity: Math.min(1, Math.max(0, left / FADE)) };
   });
   return (
-    <Animated.View aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.fade, style]}>
-      <Svg width="100%" height={HEIGHT}>
+    <Animated.View aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.fade, { height: size }, style]}>
+      <Svg width="100%" height={size}>
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={ground} stopOpacity="0" />
-            <Stop offset="1" stopColor={ground} stopOpacity="1" />
+            <Stop offset={FADE / size} stopColor={ground} stopOpacity="1" />
           </LinearGradient>
         </Defs>
-        <Rect width="100%" height={HEIGHT} fill={`url(#${id})`} />
+        <Rect width="100%" height={size} fill={`url(#${id})`} />
       </Svg>
       {arrow && (
         <View style={styles.arrow}>
-          <Icon name="down" size={28} color={arrow} />
+          <Icon name="down" size={ARROW} color={arrow} />
         </View>
       )}
     </Animated.View>
@@ -46,6 +48,6 @@ export function MoreBelow({ offset, height, contentHeight, ground, arrow }: More
 }
 
 const styles = StyleSheet.create({
-  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: HEIGHT, pointerEvents: 'none' },
+  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, pointerEvents: 'none' },
   arrow: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
 });
