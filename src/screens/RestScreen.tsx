@@ -2,7 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { amountFrom, textsFor } from '../amounts/amounts';
+import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
 import { Button } from '../look/Button';
 import { AmountFields, FormScreen, Missing } from '../look/Form';
@@ -13,6 +13,7 @@ import type { RestItem } from '../plan/workout';
 export function RestScreen({ route, navigation }: NativeStackScreenProps<Screens, 'Rest'>) {
   const { day, itemId } = route.params;
   const { workout, change, remove } = usePlan(day);
+  const { amountFrom, textsFor } = useAmounts();
   // Kept as it was, so the form doesn't change while it closes after deleting
   const [original] = useState(
     () => workout!.items.find((item): item is RestItem => item.kind === 'rest' && item.id === itemId)!,

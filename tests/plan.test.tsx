@@ -1,43 +1,13 @@
-import { act, screen, within } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 
 import { fakePhone } from './fakePhone';
 import { choose, doAction, drag, openApp, openTab, tap, type } from './openApp';
-
-type Element = ReturnType<typeof screen.getByText>;
-
-/** What the Workout says, from top to bottom of the screen. Screen readers must meet it in that order too. */
-function workout() {
-  const rows = within(screen.getByLabelText('Workout'))
-    .getAllByRole('button')
-    .filter((row) => topOf(row) !== null);
-  const spoken = rows.map((row) => row.props.accessibilityLabel);
-  const seen = [...rows].sort((a, b) => topOf(a)! - topOf(b)!).map((row) => row.props.accessibilityLabel);
-  expect(spoken).toEqual(seen);
-  return seen;
-}
-
-function topOf(element: Element): number | null {
-  for (let each: Element | null = element; each; each = each.parent) {
-    const transform = each.props.jestAnimatedStyle?.value.transform;
-    if (transform) return transform[0].translateY;
-    if (each.props.accessibilityLabel === 'Workout') return null;
-  }
-  return null;
-}
+import { add, topOf, workout } from './planning';
 
 /** Drags one row to where another is now. */
 async function dragOnto(row: string, other: string) {
   const [from, to] = [row, other].map((name) => topOf(screen.getByRole('button', { name }))!);
   await drag(row, to - from);
-}
-
-/** Adds an Exercise from Today. The amounts are the names and contents of the fields. */
-async function add(exercise: string, amounts: Record<string, string>, trackingType?: string) {
-  await tap('Add exercise');
-  await tap(exercise);
-  if (trackingType) await choose('radio', trackingType);
-  for (const [field, text] of Object.entries(amounts)) await type(field, text);
-  await tap('Save');
 }
 
 /** Push-ups, Squats and Sit-ups with a Rest between each, in that order. */

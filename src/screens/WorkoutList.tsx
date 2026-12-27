@@ -2,7 +2,8 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { amountInCircle, restInWords, setsAndWeight, targetInWords } from '../amounts/amounts';
+import { restInWords } from '../amounts/amounts';
+import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
 import type { Exercise } from '../exercises/exercise';
 import { useExercises } from '../exercises/useExercises';
@@ -19,6 +20,7 @@ export function WorkoutList({ day }: { day: Day }) {
   const { navigate } = useNavigation<NativeStackNavigationProp<Screens>>();
   const { workout, addRestAfter, reorder } = usePlan(day);
   const { find } = useExercises();
+  const { targetInWords } = useAmounts();
   const { fontScale } = useWindowDimensions();
   const items = workout?.items ?? [];
   const textScale = Math.min(Math.max(fontScale, 1), LARGEST_TEXT);
@@ -94,6 +96,7 @@ function keysOf(items: WorkoutItem[]): string[] {
 
 function ExerciseContent({ exercise, target }: { exercise: Exercise; target: Target }) {
   const colors = useColors();
+  const { amountInCircle, setsAndWeight } = useAmounts();
   const { number, unit } = amountInCircle(target);
   return (
     <View style={styles.exercise}>

@@ -1,61 +1,58 @@
 import type { TrackingType } from '../exercises/exercise';
 import type { Target } from '../plan/workout';
+import type { Units } from '../settings/settings';
 
 /**
  * The only place that turns stored amounts into words and typed text into stored amounts.
- * Reps, seconds, metres and kilograms are what is stored.
+ * Reps, seconds, metres and kilograms are what is stored, whatever units the user chose.
+ * On a screen, get `amountsIn` from `useAmounts`.
  */
 
-const METRES_IN_A_MILE = 1609.344;
-const KILOGRAMS_IN_A_POUND = 0.45359237;
+interface Unit {
+  /** How many metres or kilograms one of it is. */
+  size: number;
+  one: string;
+  many: string;
+  /** Under the number in a circle, or after a weight. */
+  short(count: string): string;
+  field: string;
+}
+
+const distances: Record<Units['distance'], Unit> = {
+  miles: {
+    size: 1609.344,
+    one: 'mile',
+    many: 'miles',
+    short: (count) => (count === '1' ? 'mile' : 'miles'),
+    field: 'Miles',
+  },
+  kilometres: { size: 1000, one: 'kilometre', many: 'kilometres', short: () => 'km', field: 'Kilometres' },
+};
+
+const weights: Record<Units['weight'], Unit> = {
+  pounds: { size: 0.45359237, one: 'pound', many: 'pounds', short: () => 'lb', field: 'Weight in pounds' },
+  kilograms: { size: 1, one: 'kilogram', many: 'kilograms', short: () => 'kg', field: 'Weight in kilograms' },
+};
 
 const plural = (count: number | string, one: string, many = `${one}s`) =>
   `${count} ${Number(count) === 1 ? one : many}`;
 
 /** At most two decimals, which is also all that can be typed, so typed amounts come back unchanged. */
-const decimal = (value: number) => String(Number(value.toFixed(2)));
+const countOf = (unit: Unit, amount: number) => String(Number((amount / unit.size).toFixed(2)));
+
+const inWords = (unit: Unit, amount: number) => plural(countOf(unit, amount), unit.one, unit.many);
 
 function minutesAndSeconds(amount: number) {
   const seconds = Math.round(amount);
   return [Math.floor(seconds / 60), seconds % 60];
 }
 
-// ---- Showing ----
+// ---- The same in any units ----
 
-/** The large number and the small unit under it, such as "1:30" and "min". */
-export function amountInCircle({ type, amount }: Pick<Target, 'type' | 'amount'>): { number: string; unit: string } {
-  if (type === 'reps') return { number: String(amount), unit: amount === 1 ? 'rep' : 'reps' };
-  if (type === 'distance') {
-    const miles = decimal(amount / METRES_IN_A_MILE);
-    return { number: miles, unit: miles === '1' ? 'mile' : 'miles' };
-  }
-  const [minutes, seconds] = minutesAndSeconds(amount);
-  if (minutes === 0) return { number: String(seconds), unit: 'sec' };
-  return { number: seconds ? `${minutes}:${String(seconds).padStart(2, '0')}` : String(minutes), unit: 'min' };
-}
+/** "60 seconds" */
+export const restLength = (seconds: number) => plural(seconds, 'second');
 
-/** "10 reps", "1 minute 30 seconds", "3.1 miles" */
-export function amountInWords({ type, amount }: Pick<Target, 'type' | 'amount'>) {
-  if (type === 'reps') return plural(amount, 'rep');
-  if (type === 'distance') return plural(decimal(amount / METRES_IN_A_MILE), 'mile');
-  const [minutes, seconds] = minutesAndSeconds(amount);
-  return [minutes && plural(minutes, 'minute'), seconds && plural(seconds, 'second')].filter(Boolean).join(' ');
-}
-
-/** "3 sets, 15 lb" */
-export function setsAndWeight({ sets, weight }: Target) {
-  const inSets = plural(sets, 'set');
-  return weight === null ? inSets : `${inSets}, ${decimal(weight / KILOGRAMS_IN_A_POUND)} lb`;
-}
-
-/** The whole Target, for a screen reader: "10 reps, 3 sets, 15 pounds" */
-export function targetInWords(target: Target) {
-  const words = [amountInWords(target), plural(target.sets, 'set')];
-  if (target.weight !== null) words.push(plural(decimal(target.weight / KILOGRAMS_IN_A_POUND), 'pound'));
-  return words.join(', ');
-}
-
-export const restInWords = (seconds: number) => `Rest for ${plural(seconds, 'second')}`;
+export const restInWords = (seconds: number) => `Rest for ${restLength(seconds)}`;
 
 /** "about 33 minutes", "about 1 hour 5 minutes" */
 export function roughDuration(seconds: number) {
@@ -65,68 +62,110 @@ export function roughDuration(seconds: number) {
   return `about ${words.filter(Boolean).join(' ')}`;
 }
 
-// ---- Typing ----
-
 /** Everything that is typed as a number. `rest` is any Rest, between Exercises or Sets. */
 export type Measure = TrackingType | 'weight' | 'sets' | 'rest';
+
+export const allowsDecimals = (measure: Measure) => measure === 'distance' || measure === 'weight';
+
+/** What is left of typed text once anything that can't be part of the number is dropped. */
+export function acceptedText(measure: Measure, text: string) {
+  const digits = text.replace(',', '.').replace(/[^\d.]/g, '');
+  const pattern = allowsDecimals(measure) ? /^\d{0,4}(\.\d{0,2})?/ : /^\d{0,4}/;
+  return digits.match(pattern)![0];
+}
 
 interface Entry {
   /** What each text field is called. Most amounts need only one. */
   fields: string[];
-  allowsDecimals: boolean;
   toTexts(amount: number): string[];
   toAmount(numbers: number[]): number;
 }
 
 const wholeNumber = (field: string): Entry => ({
   fields: [field],
-  allowsDecimals: false,
   toTexts: (amount) => [String(amount)],
   toAmount: ([number]) => number,
 });
 
-const converted = (field: string, storedInOne: number): Entry => ({
-  fields: [field],
-  allowsDecimals: true,
-  toTexts: (amount) => [decimal(amount / storedInOne)],
-  toAmount: ([number]) => number * storedInOne,
+const converted = (unit: Unit): Entry => ({
+  fields: [unit.field],
+  toTexts: (amount) => [countOf(unit, amount)],
+  toAmount: ([number]) => number * unit.size,
 });
 
-const entries: Record<Measure, Entry> = {
-  reps: wholeNumber('Number of reps'),
-  sets: wholeNumber('Sets'),
-  rest: wholeNumber('Rest in seconds'),
-  time: {
-    fields: ['Minutes', 'Seconds'],
-    allowsDecimals: false,
-    toTexts: (amount) => minutesAndSeconds(amount).map(String),
-    toAmount: ([minutes, seconds]) => minutes * 60 + seconds,
-  },
-  distance: converted('Miles', METRES_IN_A_MILE),
-  weight: converted('Weight in pounds', KILOGRAMS_IN_A_POUND),
-};
+// ---- In the chosen units ----
 
-export const fieldsFor = (measure: Measure) => entries[measure].fields;
-export const allowsDecimals = (measure: Measure) => entries[measure].allowsDecimals;
+export function amountsIn(units: Units) {
+  const distance = distances[units.distance];
+  const weight = weights[units.weight];
 
-/** What the fields show for a stored amount, or for none. */
-export function textsFor(measure: Measure, amount: number | null): string[] {
-  const { fields, toTexts } = entries[measure];
-  return amount === null ? fields.map(() => '') : toTexts(amount);
-}
+  const entries: Record<Measure, Entry> = {
+    reps: wholeNumber('Number of reps'),
+    sets: wholeNumber('Sets'),
+    rest: wholeNumber('Rest in seconds'),
+    time: {
+      fields: ['Minutes', 'Seconds'],
+      toTexts: (amount) => minutesAndSeconds(amount).map(String),
+      toAmount: ([minutes, seconds]) => minutes * 60 + seconds,
+    },
+    distance: converted(distance),
+    weight: converted(weight),
+  };
 
-/** What is left of typed text once anything that can't be part of the number is dropped. */
-export function acceptedText(measure: Measure, text: string) {
-  const digits = text.replace(',', '.').replace(/[^\d.]/g, '');
-  const pattern = entries[measure].allowsDecimals ? /^\d{0,4}(\.\d{0,2})?/ : /^\d{0,4}/;
-  return digits.match(pattern)![0];
-}
+  /** "10 reps", "1 minute 30 seconds", "3.1 miles" */
+  function amountInWords({ type, amount }: Pick<Target, 'type' | 'amount'>) {
+    if (type === 'reps') return plural(amount, 'rep');
+    if (type === 'distance') return inWords(distance, amount);
+    const [minutes, seconds] = minutesAndSeconds(amount);
+    return [minutes && plural(minutes, 'minute'), seconds && plural(seconds, 'second')].filter(Boolean).join(' ');
+  }
 
-/**
- * The amount to store, or null if the fields are empty or say zero.
- * An amount whose text wasn't changed is kept to the last decimal, however roughly it was shown.
- */
-export function amountFrom(measure: Measure, texts: string[], original: number | null = null): number | null {
-  if (original !== null && textsFor(measure, original).join() === texts.join()) return original;
-  return entries[measure].toAmount(texts.map((text) => Number(text) || 0)) || null;
+  /** What the fields show for a stored amount, or for none. */
+  function textsFor(measure: Measure, amount: number | null): string[] {
+    const { fields, toTexts } = entries[measure];
+    return amount === null ? fields.map(() => '') : toTexts(amount);
+  }
+
+  return {
+    amountInWords,
+    textsFor,
+
+    /** The large number and the small unit under it, such as "1:30" and "min". */
+    amountInCircle({ type, amount }: Pick<Target, 'type' | 'amount'>): { number: string; unit: string } {
+      if (type === 'reps') return { number: String(amount), unit: amount === 1 ? 'rep' : 'reps' };
+      if (type === 'distance') {
+        const number = countOf(distance, amount);
+        return { number, unit: distance.short(number) };
+      }
+      const [minutes, seconds] = minutesAndSeconds(amount);
+      if (minutes === 0) return { number: String(seconds), unit: 'sec' };
+      return { number: seconds ? `${minutes}:${String(seconds).padStart(2, '0')}` : String(minutes), unit: 'min' };
+    },
+
+    /** "3 sets, 15 lb" */
+    setsAndWeight(target: Target) {
+      const sets = plural(target.sets, 'set');
+      if (target.weight === null) return sets;
+      const count = countOf(weight, target.weight);
+      return `${sets}, ${count} ${weight.short(count)}`;
+    },
+
+    /** The whole Target, for a screen reader: "10 reps, 3 sets, 15 pounds" */
+    targetInWords(target: Target) {
+      const words = [amountInWords(target), plural(target.sets, 'set')];
+      if (target.weight !== null) words.push(inWords(weight, target.weight));
+      return words.join(', ');
+    },
+
+    fieldsFor: (measure: Measure) => entries[measure].fields,
+
+    /**
+     * The amount to store, or null if the fields are empty or say zero.
+     * An amount whose text wasn't changed is kept to the last decimal, however roughly it was shown.
+     */
+    amountFrom(measure: Measure, texts: string[], original: number | null = null): number | null {
+      if (original !== null && textsFor(measure, original).join() === texts.join()) return original;
+      return entries[measure].toAmount(texts.map((text) => Number(text) || 0)) || null;
+    },
+  };
 }

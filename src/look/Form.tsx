@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { acceptedText, allowsDecimals, fieldsFor, type Measure } from '../amounts/amounts';
+import { acceptedText, allowsDecimals, type Measure } from '../amounts/amounts';
+import { useAmounts } from '../amounts/useAmounts';
 import { Button } from './Button';
 import { TabScreen } from './TabScreen';
 import { fonts, ink, useColors } from './theme';
@@ -66,6 +67,7 @@ interface AmountFieldsProps {
 /** Text fields for an amount, each with its own label. */
 export function AmountFields({ measure, texts, onChange, isOptional }: AmountFieldsProps) {
   const colors = useColors();
+  const { fieldsFor } = useAmounts();
   return (
     <View style={styles.amounts}>
       {fieldsFor(measure).map((name, index) => (
