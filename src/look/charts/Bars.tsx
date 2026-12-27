@@ -5,7 +5,7 @@ import { coral, ink } from '../theme';
 import { useAppearing } from '../useAppearing';
 import { Words } from '../Words';
 
-export interface BarRow {
+interface BarRow {
   name: string;
   /** Behind the name, for something that has a colour of its own elsewhere in the app. */
   tint: string;
