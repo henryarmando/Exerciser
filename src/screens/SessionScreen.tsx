@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { onTimer, restLength } from '../amounts/amounts';
@@ -23,16 +23,24 @@ export function SessionScreen({ route, navigation }: NativeStackScreenProps<Scre
   const { timer } = useColors();
   const { darkMode } = useAppearance();
   const { top, bottom } = useSafeAreaInsets();
+  const edge = useIsShort() ? 16 : 32;
   const done = data.sessions[route.params.day];
 
   return (
     <View style={[styles.fill, { backgroundColor: timer.ground }]}>
       <StatusBar style={darkMode ? 'light' : 'dark'} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: top + 32, paddingBottom: bottom + 32 }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: top + edge, paddingBottom: bottom + edge }]}>
         {session ? <InProgress session={session} /> : done && <Done session={done} onClose={navigation.goBack} />}
       </ScrollView>
     </View>
   );
+}
+
+/** A screen on which the buttons only fit if everything is closer together. */
+function useIsShort() {
+  const { height } = useWindowDimensions();
+  const { top, bottom } = useSafeAreaInsets();
+  return height - top - bottom < 720;
 }
 
 function InProgress({ session }: { session: SessionInProgress }) {
@@ -130,9 +138,10 @@ interface DialProps {
 }
 
 function Dial({ left, secondsLeft, digits, spoken, caption }: DialProps) {
+  const isShort = useIsShort();
   const { timer } = useColors();
   return (
-    <View style={styles.dial}>
+    <View style={[styles.dial, { marginTop: isShort ? 20 : 54 }]}>
       <Arc left={left} secondsLeft={secondsLeft} />
       <Words
         accessibilityLabel={spoken}
@@ -140,7 +149,7 @@ function Dial({ left, secondsLeft, digits, spoken, caption }: DialProps) {
         weight="bold"
         color={timer.text}
         maxFontSizeMultiplier={1}
-        style={[styles.centered, styles.digits]}
+        style={[styles.centered, styles.digits, digits.includes(':') && styles.steady]}
       >
         {digits}
       </Words>
@@ -155,6 +164,7 @@ function Dial({ left, secondsLeft, digits, spoken, caption }: DialProps) {
 function ComingUp({ session }: { session: SessionInProgress }) {
   const { targetInPhrase } = useAmounts();
   const { timer } = useColors();
+  const isShort = useIsShort();
   const next = partAfter(session, session.part);
   const afterNext = next && partAfter(session, next);
 
@@ -167,7 +177,7 @@ function ComingUp({ session }: { session: SessionInProgress }) {
   }
 
   return (
-    <View style={styles.comingUp}>
+    <View style={[styles.comingUp, { marginTop: isShort ? 20 : 48 }]}>
       <Words size={20} weight="semiBold" color={timer.text} style={styles.centered}>
         {next ? `Next: ${inPhrase(next)}` : 'Then you are done'}
       </Words>
@@ -194,7 +204,7 @@ function Done({ session, onClose }: { session: Session; onClose(): void }) {
         secondsLeft={null}
         digits={onTimer(session.duration)}
         spoken={amountInWords({ type: 'time', amount: session.duration })}
-        caption="Well done"
+        caption="workout time"
       />
       <View style={styles.buttons}>
         <MainButton label="Done" onPress={onClose} />
@@ -240,10 +250,11 @@ const styles = StyleSheet.create({
   centered: { textAlign: 'center' },
   heading: { gap: 2 },
   title: { letterSpacing: -1 },
-  dial: { alignItems: 'center', marginTop: 54 },
-  digits: { marginTop: -78, lineHeight: 114, letterSpacing: -5, fontVariant: ['tabular-nums'] },
-  comingUp: { marginTop: 48, minHeight: 56, gap: 6 },
-  buttons: { marginTop: 'auto', paddingTop: 24, gap: 20 },
+  dial: { alignItems: 'center' },
+  digits: { marginTop: -78, lineHeight: 114, letterSpacing: -5 },
+  steady: { fontVariant: ['tabular-nums'] }, // So they don't shift about as they count
+  comingUp: { minHeight: 56, gap: 6 },
+  buttons: { marginVertical: 'auto', paddingTop: 20, gap: 20 },
   main: { minHeight: 92, borderRadius: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   // Keeps its place when empty, so the main button never moves. Three fit side by side, and more wrap.
   smallButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, minHeight: 56 },
