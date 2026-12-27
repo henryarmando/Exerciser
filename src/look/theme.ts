@@ -32,6 +32,8 @@ const light = {
   text: ink,
   quietText: '#6b5a55',
   softGround: '#f6eeeb',
+  handle: '#8d7a74',
+  restLine: '#eadfdb',
   selectedTab: tints.chest,
   selectedTabText: ink,
 };
@@ -41,6 +43,8 @@ const dark: typeof light = {
   text: '#fff4f0',
   quietText: '#c9b5ae',
   softGround: '#33231f',
+  handle: '#a8938c',
+  restLine: '#4d3a34',
   selectedTab: coral,
   selectedTabText: ink,
 };

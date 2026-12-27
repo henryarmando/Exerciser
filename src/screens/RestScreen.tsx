@@ -1,0 +1,58 @@
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { amountFrom, textsFor } from '../amounts/amounts';
+import type { Screens } from '../App';
+import { Button } from '../look/Button';
+import { AmountFields, FormScreen, Missing } from '../look/Form';
+import { usePlan } from '../plan/usePlan';
+import type { RestItem } from '../plan/workout';
+
+/** Changes or deletes a Rest in a day's Workout. */
+export function RestScreen({ route, navigation }: NativeStackScreenProps<Screens, 'Rest'>) {
+  const { day, itemId } = route.params;
+  const { workout, change, remove } = usePlan(day);
+  // Kept as it was, so the form doesn't change while it closes after deleting
+  const [original] = useState(
+    () => workout!.items.find((item): item is RestItem => item.kind === 'rest' && item.id === itemId)!,
+  );
+  const [texts, setTexts] = useState(() => textsFor('rest', original.seconds));
+  const [hasTriedToSave, setHasTriedToSave] = useState(false);
+  const seconds = amountFrom('rest', texts);
+
+  function saveRest() {
+    if (seconds === null) {
+      setHasTriedToSave(true);
+      return;
+    }
+    change({ ...original, seconds });
+    navigation.goBack();
+  }
+
+  function deleteRest() {
+    navigation.goBack();
+    remove(itemId);
+  }
+
+  return (
+    <FormScreen
+      title="Rest"
+      subtitle="Between exercises"
+      onCancel={navigation.goBack}
+      footer={
+        <>
+          {hasTriedToSave && <Missing items={seconds === null ? ['how long to rest'] : []} />}
+          <Button label="Save" kind="main" onPress={saveRest} />
+        </>
+      }
+    >
+      <AmountFields measure="rest" texts={texts} onChange={setTexts} />
+      <View style={styles.delete}>
+        <Button label="Delete rest" onPress={deleteRest} />
+      </View>
+    </FormScreen>
+  );
+}
+
+const styles = StyleSheet.create({ delete: { marginTop: 32 } });

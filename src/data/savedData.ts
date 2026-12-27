@@ -1,5 +1,7 @@
 import type { Exercise } from '../exercises/exercise';
 import { starterExercises } from '../exercises/starterExercises';
+import type { Day } from '../plan/day';
+import type { Workout } from '../plan/workout';
 
 /**
  * Everything the app keeps, stored as one piece of text.
@@ -12,9 +14,14 @@ export interface SavedData {
   welcomeDismissed: boolean;
   exercises: Exercise[];
   nextExerciseId: number;
+  /** No longer in the library, but past plans still refer to them. */
+  deletedExercises: Exercise[];
+  /** The plan. What was actually done is stored apart from it. */
+  workouts: Record<Day, Workout>;
+  nextItemId: number;
 }
 
-const VERSION = 2;
+const VERSION = 3;
 
 /** Each step turns data of that version into the next one. */
 const upgrades: Record<number, (old: any) => object> = {
@@ -24,6 +31,7 @@ const upgrades: Record<number, (old: any) => object> = {
     exercises: starterExercises,
     nextExerciseId: starterExercises.length + 1,
   }),
+  2: (old) => ({ ...old, version: 3, deletedExercises: [], workouts: {}, nextItemId: 1 }),
 };
 
 /** What the first version of the app started with. The upgrades add the rest. */

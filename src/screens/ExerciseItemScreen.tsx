@@ -1,0 +1,140 @@
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { amountFrom, textsFor } from '../amounts/amounts';
+import type { Screens } from '../App';
+import { TRACKING_TYPES, trackingLabels, type TrackingType } from '../exercises/exercise';
+import { useExercises } from '../exercises/useExercises';
+import { Button } from '../look/Button';
+import { AmountFields, Choice, Choices, FormScreen, Label, Missing } from '../look/Form';
+import { categoryTints } from '../look/theme';
+import { Words } from '../look/Words';
+import { usePlan } from '../plan/usePlan';
+import { DEFAULT_REST, type ExerciseItem } from '../plan/workout';
+
+const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
+
+/** Sets the Target of an Exercise being added to a day, or changes or removes one already there. */
+export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps<Screens, 'ExerciseItem'>) {
+  const { params } = route;
+  const { workout, addExercise, change, remove } = usePlan(params.day);
+  const { find } = useExercises();
+  // Kept as it was, so the form doesn't change while it closes after removing
+  const [original] = useState(() =>
+    'itemId' in params
+      ? workout?.items.find((item): item is ExerciseItem => item.kind === 'exercise' && item.id === params.itemId)
+      : undefined,
+  );
+  const [exercise] = useState(() => find('itemId' in params ? original!.exerciseId : params.exerciseId));
+  const target = original?.target;
+
+  const [type, setType] = useState(target?.type ?? exercise.trackingTypes[0]);
+  const [amount, setAmount] = useState(() => textsFor(type, target?.amount ?? null));
+  const [sets, setSets] = useState(() => textsFor('sets', target?.sets ?? 1));
+  const [weight, setWeight] = useState(() => textsFor('weight', target?.weight ?? null));
+  const [rest, setRest] = useState(() => textsFor('rest', original?.restBetweenSets ?? DEFAULT_REST));
+  const [hasTriedToSave, setHasTriedToSave] = useState(false);
+
+  const entered = {
+    amount: amountFrom(type, amount, target?.type === type ? target.amount : null),
+    sets: amountFrom('sets', sets),
+    weight: amountFrom('weight', weight, target?.weight),
+  };
+  const missing: string[] = [];
+  if (entered.amount === null) missing.push(missingAmounts[type]);
+  if (entered.sets === null) missing.push('the number of sets');
+
+  function chooseType(chosen: TrackingType) {
+    if (chosen === type) return;
+    setType(chosen);
+    setAmount(textsFor(chosen, target?.type === chosen ? target.amount : null));
+  }
+
+  function saveItem() {
+    if (entered.amount === null || entered.sets === null) {
+      setHasTriedToSave(true);
+      return;
+    }
+    const planned = {
+      exerciseId: exercise.id,
+      target: { type, amount: entered.amount, sets: entered.sets, weight: entered.weight },
+      restBetweenSets: amountFrom('rest', rest) ?? 0,
+    };
+    if (original) {
+      change({ ...original, ...planned });
+      navigation.goBack();
+    } else {
+      addExercise(planned);
+      navigation.pop(2); // Past the screen where it was chosen
+    }
+  }
+
+  function removeItem(id: number) {
+    navigation.goBack();
+    remove(id);
+  }
+
+  // An item keeps its own Tracking Type, even once the Exercise no longer has it
+  const types = TRACKING_TYPES.filter((each) => exercise.trackingTypes.includes(each) || each === target?.type);
+  return (
+    <FormScreen
+      title={exercise.name}
+      subtitle={original ? 'Change what to do' : 'Set what to do'}
+      onCancel={navigation.goBack}
+      footer={
+        <>
+          {hasTriedToSave && <Missing items={missing} />}
+          <Button label="Save" kind="main" onPress={saveItem} />
+        </>
+      }
+    >
+      {types.length > 1 && (
+        <>
+          <Label>Measure it by</Label>
+          <Choices>
+            {types.map((each) => (
+              <Choice
+                key={each}
+                role="radio"
+                label={trackingLabels[each]}
+                tint={categoryTints[exercise.category]}
+                isChosen={each === type}
+                onPress={() => chooseType(each)}
+              />
+            ))}
+          </Choices>
+        </>
+      )}
+      <AmountFields measure={type} texts={amount} onChange={setAmount} />
+      <View style={styles.pair}>
+        <View style={styles.half}>
+          <AmountFields measure="sets" texts={sets} onChange={setSets} />
+        </View>
+        <View style={styles.half}>
+          <AmountFields measure="weight" texts={weight} onChange={setWeight} isOptional />
+        </View>
+      </View>
+      {(entered.sets ?? 1) > 1 && (
+        <>
+          <AmountFields measure="rest" texts={rest} onChange={setRest} />
+          <Words size={15} style={styles.note}>
+            Between each set and the next
+          </Words>
+        </>
+      )}
+      {original && (
+        <View style={styles.remove}>
+          <Button label="Remove from workout" onPress={() => removeItem(original.id)} />
+        </View>
+      )}
+    </FormScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  pair: { flexDirection: 'row', gap: 12 },
+  half: { flex: 1 },
+  note: { marginTop: 8, marginLeft: 4 },
+  remove: { marginTop: 32 },
+});

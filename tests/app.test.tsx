@@ -106,7 +106,7 @@ describe('Saved data', () => {
     const phone = fakePhone();
     await openApp(phone);
     await tap('Got it');
-    expect(JSON.parse(phone.storage.read()!)).toMatchObject({ version: 2 });
+    expect(JSON.parse(phone.storage.read()!)).toMatchObject({ version: 3 });
   });
 
   test.each([
@@ -125,7 +125,7 @@ describe('Saved data', () => {
 /** How far text has faded in, from 0 to 1. `toBeVisible` only sees where an animation started. */
 function fadeOf(text: ReturnType<typeof screen.getByText>) {
   let element = text.parent;
-  while (element && !element.props.jestAnimatedStyle) element = element.parent;
-  if (!element) throw new Error('The text is not inside anything animated');
+  while (element && element.props.jestAnimatedStyle?.value.opacity === undefined) element = element.parent;
+  if (!element) throw new Error('The text is not inside anything that fades in');
   return element.props.jestAnimatedStyle.value.opacity;
 }

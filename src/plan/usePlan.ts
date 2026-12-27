@@ -1,0 +1,64 @@
+import { useSavedData } from '../data/SavedDataContext';
+import type { Day } from './day';
+import type { TimeOfDay } from './timeOfDay';
+import { DEFAULT_REST, tidy, type ExerciseItem, type RestItem, type Workout, type WorkoutItem } from './workout';
+
+export type PlannedExercise = Omit<ExerciseItem, 'id' | 'kind'>;
+
+/** What is planned for one day, and the ways to change it. */
+export function usePlan(day: Day) {
+  const { data, save } = useSavedData();
+  const { workouts, nextItemId } = data;
+  const workout: Workout | undefined = workouts[day];
+  const items = workout?.items ?? [];
+
+  function saveItems(changed: WorkoutItem[], idsUsed = 0) {
+    save({
+      workouts: withWorkout(workouts, day, { time: workout?.time ?? null, items: tidy(changed) }),
+      nextItemId: nextItemId + idsUsed,
+    });
+  }
+
+  return {
+    workout,
+    /** Goes at the end, after an automatic Rest. */
+    addExercise(planned: PlannedExercise) {
+      const rest: RestItem = { id: nextItemId + 1, kind: 'rest', seconds: DEFAULT_REST };
+      const exercise: ExerciseItem = { ...planned, id: nextItemId, kind: 'exercise' };
+      saveItems([...items, rest, exercise], 2);
+    },
+    addRestAfter(itemId: number) {
+      const rest: RestItem = { id: nextItemId, kind: 'rest', seconds: DEFAULT_REST };
+      saveItems(items.flatMap((item) => (item.id === itemId ? [item, rest] : [item])), 1);
+    },
+    change(changed: WorkoutItem) {
+      saveItems(items.map((item) => (item.id === changed.id ? changed : item)));
+    },
+    /** Removing an Exercise between two Rests keeps the first of them. */
+    remove(itemId: number) {
+      saveItems(items.filter((item) => item.id !== itemId));
+    },
+    /** Takes one of the orders from `ordersFor`. */
+    reorder: (ordered: WorkoutItem[]) => saveItems(ordered),
+    setTime(time: TimeOfDay | null) {
+      save({ workouts: withWorkout(workouts, day, { time, items }) });
+    },
+  };
+}
+
+type Workouts = Record<Day, Workout>;
+
+/** A Workout with nothing left in it is gone, so its day is simply not planned. */
+function withWorkout(workouts: Workouts, day: Day, workout: Workout): Workouts {
+  const { [day]: _, ...others } = workouts;
+  return workout.items.length > 0 ? { ...others, [day]: workout } : others;
+}
+
+/** Takes an Exercise out of the plans from one day on. Earlier days keep it. */
+export function withoutExercise(workouts: Workouts, exerciseId: number, from: Day): Workouts {
+  return Object.entries(workouts).reduce((kept, [day, workout]) => {
+    if (day < from) return kept;
+    const items = workout.items.filter((item) => item.kind === 'rest' || item.exerciseId !== exerciseId);
+    return withWorkout(kept, day, { ...workout, items: tidy(items) });
+  }, workouts);
+}
