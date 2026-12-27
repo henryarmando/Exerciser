@@ -34,5 +34,4 @@ export const realPhone: Phone = {
   screen: { keepOn: () => () => {} },
   location: { requestAccess: async () => true, watch: () => () => {} },
   whileLocked: { requestNotificationAccess: async () => true, start: () => ({ update() {}, stop() {} }) },
-  shareText() {},
 };

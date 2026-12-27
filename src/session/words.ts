@@ -1,8 +1,9 @@
 import { isFinished, type Part, type SessionInProgress, type SessionItem } from './session';
 
-/** What the user is doing now: "Sit-ups", "Rest" or "Get ready" */
+/** What the user is doing now: "Sit-ups", "Rest" or "Get ready". After a run it waits for them. */
 export function nameOf({ items }: SessionInProgress, part: Part) {
   if (part.kind === 'countdown') return 'Get ready';
+  if (part.kind === 'held') return 'Ready when you are';
   const item = items[part.item];
   return part.kind === 'exercise' && item.kind === 'exercise' ? item.name : 'Rest';
 }
@@ -14,7 +15,7 @@ export function progressOf({ items, part }: SessionInProgress) {
 
   const item = items[part.item];
   const place = exercisesIn(items.slice(0, part.item + 1));
-  if (item.kind === 'rest') return `${items.filter(isFinished).length} of ${all} done`;
+  if (item.kind === 'rest' || part.kind === 'held') return `${items.filter(isFinished).length} of ${all} done`;
   const set = `set ${part.set + 1} of ${item.target.sets}`;
   if (part.kind === 'rest') return `${item.name}, ${set} done`;
   return item.target.sets > 1 ? `${place} of ${all}, ${set}` : `${place} of ${all}`;

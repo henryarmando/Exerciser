@@ -28,7 +28,7 @@ export interface SavedData {
   sessionInProgress: StoredSession | null;
 }
 
-const VERSION = 9;
+const VERSION = 10;
 
 /** Each step turns data of that version into the next one. */
 const upgrades: Record<number, (old: any) => object> = {
@@ -82,6 +82,30 @@ const upgrades: Record<number, (old: any) => object> = {
       Object.entries(old.sessions).map(([day, session]: [string, any]) => [day, { ...session, handLogged: false }]),
     ),
   }),
+  9: (old) => {
+    const isCardio = (id: number) =>
+      [...old.exercises, ...old.deletedExercises].find((exercise) => exercise.id === id)?.category === 'Cardio';
+    // What is planned gets what a new item would. What was already begun or done stays as it was.
+    const withGps = (items: any[], hasGps: (item: any) => boolean) =>
+      items.map((item) => (item.kind === 'exercise' ? { ...item, gps: hasGps(item) } : item));
+    const without = (session: any) => ({ ...session, items: withGps(session.items, () => false) });
+    const mapped = (all: object, change: (each: any) => object) =>
+      Object.fromEntries(Object.entries(all).map(([day, each]) => [day, change(each)]));
+    return {
+      ...old,
+      version: 10,
+      workouts: mapped(old.workouts, (workout) => ({
+        ...workout,
+        items: withGps(workout.items, (item) => item.target.type !== 'reps' && isCardio(item.exerciseId)),
+      })),
+      sessions: mapped(old.sessions, without),
+      sessionInProgress: old.sessionInProgress && {
+        ...without(old.sessionInProgress),
+        covered: 0,
+        hadPoorSignal: false,
+      },
+    };
+  },
 };
 
 /** What the first version of the app started with. The upgrades add the rest. */

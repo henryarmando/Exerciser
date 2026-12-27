@@ -26,17 +26,18 @@ export function asPlanned(item: ExerciseItem, { name, category }: Exercise): Ses
     category,
     result: { sets: Array.from({ length: sets }, () => ({ [type]: amount })), weight },
     skipped: false,
+    gps: false, // Even if it was planned, it didn't measure this
   };
 }
 
 /** One that wasn't planned. Its Target is what was done, so it is always finished. */
 export function notPlanned(
-  item: Omit<SessionExercise, 'target' | 'kind' | 'skipped'>,
+  item: Omit<SessionExercise, 'target' | 'kind' | 'skipped' | 'gps'>,
   type: TrackingType,
 ): SessionExercise {
   const { sets, weight } = item.result;
   const target = { type, amount: sets[0][type]!, sets: sets.length, weight };
-  return { ...item, kind: 'exercise', target, skipped: false };
+  return { ...item, kind: 'exercise', target, skipped: false, gps: false };
 }
 
 /** About how long it took, in whole minutes but given in seconds. Null without Exercises. */
