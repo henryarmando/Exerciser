@@ -18,9 +18,11 @@ import { ExercisesScreen } from './screens/ExercisesScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
 import { RestLengthScreen } from './screens/RestLengthScreen';
 import { RestScreen } from './screens/RestScreen';
+import { SessionScreen } from './screens/SessionScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TodayScreen } from './screens/TodayScreen';
 import { WorkoutTimeScreen } from './screens/WorkoutTimeScreen';
+import { SessionProvider } from './session/SessionContext';
 
 /** The screens that open over the tabs, and what each needs to be told. */
 export type Screens = {
@@ -33,6 +35,8 @@ export type Screens = {
   ExerciseItem: { day: Day; exerciseId: number } | { day: Day; itemId: number };
   Rest: { day: Day; itemId: number };
   WorkoutTime: { day: Day };
+  /** The Session started on this day: guides through it, and shows how it went once it is over. */
+  Session: { day: Day };
   RestLength: undefined;
 };
 
@@ -45,11 +49,13 @@ export function App({ phone }: { phone: Phone }) {
       <PhoneProvider value={phone}>
         <SafeAreaProvider initialMetrics={initialWindowMetrics}>
           <SavedDataProvider>
-            {/* Dark icons, because the header behind them is coral in both modes */}
-            <StatusBar style="dark" />
-            <NavigationContainer documentTitle={{ enabled: false }}>
-              <AllScreens />
-            </NavigationContainer>
+            <SessionProvider>
+              {/* Dark icons, because the header behind them is coral in both modes */}
+              <StatusBar style="dark" />
+              <NavigationContainer documentTitle={{ enabled: false }}>
+                <AllScreens />
+              </NavigationContainer>
+            </SessionProvider>
           </SavedDataProvider>
         </SafeAreaProvider>
       </PhoneProvider>
@@ -69,6 +75,7 @@ function AllScreens() {
       <Stack.Screen name="ExerciseItem" component={ExerciseItemScreen} />
       <Stack.Screen name="Rest" component={RestScreen} />
       <Stack.Screen name="WorkoutTime" component={WorkoutTimeScreen} />
+      <Stack.Screen name="Session" component={SessionScreen} />
       <Stack.Screen name="RestLength" component={RestLengthScreen} />
     </Stack.Navigator>
   );

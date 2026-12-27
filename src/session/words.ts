@@ -1,4 +1,4 @@
-import type { Part, SessionInProgress } from './session';
+import type { Part, SessionInProgress, SessionItem } from './session';
 
 /** What the user is doing now: "Sit-ups", "Rest" or "Get ready" */
 export function nameOf({ items }: SessionInProgress, part: Part) {
@@ -7,16 +7,23 @@ export function nameOf({ items }: SessionInProgress, part: Part) {
   return part.kind === 'exercise' && item.kind === 'exercise' ? item.name : 'Rest';
 }
 
-/** How far along they are: "2 of 5 exercises", "Set 1 of 3 done" */
+/** How far along they are: "2 of 5 exercises", "Sit-ups, set 1 of 3 done" */
 export function progressOf({ items, part }: SessionInProgress) {
-  const total = items.filter(({ kind }) => kind === 'exercise').length;
-  const exercises = total === 1 ? 'exercise' : 'exercises';
-  if (part.kind === 'countdown') return `${total} ${exercises}`;
+  const all = countExercises(items);
+  if (part.kind === 'countdown') return all;
 
   const item = items[part.item];
-  const place = items.slice(0, part.item + 1).filter(({ kind }) => kind === 'exercise').length;
-  if (item.kind === 'rest') return `${place} of ${total} ${exercises} done`;
+  const place = exercisesIn(items.slice(0, part.item + 1));
+  if (item.kind === 'rest') return `${place} of ${all} done`;
   const set = `set ${part.set + 1} of ${item.target.sets}`;
   if (part.kind === 'rest') return `${item.name}, ${set} done`;
-  return `${place} of ${total} ${exercises}${item.target.sets > 1 ? `, ${set}` : ''}`;
+  return item.target.sets > 1 ? `${place} of ${all}, ${set}` : `${place} of ${all}`;
+}
+
+const exercisesIn = (items: SessionItem[]) => items.filter(({ kind }) => kind === 'exercise').length;
+
+/** "5 exercises" */
+export function countExercises(items: SessionItem[]) {
+  const count = exercisesIn(items);
+  return `${count} ${count === 1 ? 'exercise' : 'exercises'}`;
 }

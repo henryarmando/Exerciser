@@ -476,15 +476,6 @@ describe('Deleting an Exercise from the library', () => {
   });
 });
 
-describe('Start workout', () => {
-  test('stays below the list, and says plainly that it is not ready', async () => {
-    await openApp(fakePhone());
-    await planThree();
-    await tap('Start workout');
-    expect(screen.getByRole('alert')).toHaveTextContent(/Guided workouts aren't ready yet/);
-  });
-});
-
 describe('Updating the app', () => {
   test('someone with a library from the version before planning keeps it, and can plan', async () => {
     const library = JSON.stringify({

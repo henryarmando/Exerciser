@@ -113,7 +113,11 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
         await phone.whileLocked.requestNotificationAccess();
         clock = steadyClock(phone.clock);
         const started = begin(day, items, now());
-        running = phone.whileLocked.start({ ...notificationFor(started), usesLocation: false });
+        try {
+          running = phone.whileLocked.start({ ...notificationFor(started), usesLocation: false });
+        } catch {
+          return false; // The phone was locked while Android asked about notifications
+        }
         allowScreenOff = phone.screen.keepOn();
         carryOnWith(started);
         listeners.forEach((listener) => listener());
