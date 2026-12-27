@@ -164,7 +164,7 @@ describe('Pausing', () => {
     shows('0:20');
     await tap('Resume');
     await passTime(phone, 20 + 60);
-    expect(saved(phone).sessions['2026-12-24'].duration).toBe(104); // 3 + 10 + 1 + 30 + 60
+    shows('1:44'); // 3 + 10 + 1 + 30 + 60
   });
 });
 
@@ -208,9 +208,9 @@ describe('With the phone locked', () => {
     await passTime(phone, 300);
     expect(phone.heard.at(-1)).toBe('09:01:03 workoutComplete');
     expect(phone.notification()).toBeNull();
-    expect(saved(phone).sessions['2026-12-24'].duration).toBe(63);
     await unlock(phone);
     isDoing('Workout complete');
+    shows('1:03');
   });
 
   test('a phone that sleeps too long catches up with the plan, with one sound for all it missed', async () => {
@@ -225,7 +225,10 @@ describe('With the phone locked', () => {
     expect(phone.heard).toHaveLength(3); // What ended last was the Rest, which has no sound of its own
     await passTime(phone, 34);
     expect(phone.heard.at(-1)).toBe('09:02:18 exerciseComplete');
-    expect(saved(phone).sessionInProgress.items[0].result.sets).toEqual([{ time: 60 }]);
+    await passTime(phone, 1);
+    await tap('Complete exercise');
+    expect(screen.getByRole('button', { name: 'Plank, 1 minute' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Plank, 45 seconds' })).toBeVisible();
   });
 
   test('twenty minutes run to the second, with music left alone until the last three', async () => {
@@ -354,7 +357,7 @@ describe('While it runs', () => {
     expect(phone.notification()).toBe('Rest 0:30');
     await passTime(phone, 31);
     await tap('Complete exercise');
-    expect(saved(phone).sessions['2026-12-24'].duration).toBe(94);
+    shows('1:34');
   });
 
   test('its state is saved at every change', async () => {
@@ -383,7 +386,9 @@ test('a Session that runs past midnight belongs to the day it started', async ()
   await passTime(phone, 1);
   await tap('Done');
   shows('Nothing planned today');
-  expect(Object.keys(saved(phone).sessions)).toEqual(['2026-12-24']);
+  await openTab('Calendar');
+  expect(screen.getByRole('button', { name: 'Thursday 24 December, completed' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Friday 25 December, today, nothing planned' })).toBeVisible();
 });
 
 test('a Rest left at the very end is skipped, and a Rest between Sets can be none', async () => {

@@ -343,7 +343,6 @@ describe('Past periods', () => {
     await tap('Back');
     await openPage('Push-ups');
     expect(past()[1]).toBe('28 December 2026 to 3 January 2027, 50 of 50 reps, met');
-    expect(saved(phone).sessions['2026-12-30'].items[0].result.sets).toEqual([{ reps: 50 }]);
   });
 
   test('months and years restart by the calendar', async () => {
