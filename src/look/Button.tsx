@@ -5,6 +5,8 @@ import { Words } from './Words';
 
 interface ButtonProps {
   label: string;
+  /** For a screen reader, if the label is too short to be clear. */
+  spoken?: string;
   onPress(): void;
   /**
    * `main` is the one thing a screen is for. `quiet` is anything else.
@@ -13,7 +15,7 @@ interface ButtonProps {
   kind?: 'main' | 'quiet' | 'header';
 }
 
-export function Button({ label, onPress, kind = 'quiet' }: ButtonProps) {
+export function Button({ label, spoken, onPress, kind = 'quiet' }: ButtonProps) {
   const colors = useColors();
   const [background, text] = {
     main: [colors.text, colors.ground],
@@ -23,6 +25,7 @@ export function Button({ label, onPress, kind = 'quiet' }: ButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={spoken}
       onPress={onPress}
       style={({ pressed }) => [styles[kind], { backgroundColor: background, opacity: pressed ? 0.7 : 1 }]}
     >

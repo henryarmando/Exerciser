@@ -100,7 +100,6 @@ describe('Every other day, the rule at first', () => {
     showsStreak('Streak: 3 workout days');
   });
 
-  // Only a check in a time zone that changes its clocks: TZ=America/New_York npx jest streak
   test('runs on over the days on which clocks change', async () => {
     const { phone } = await openOn('2026-03-09', [
       '2026-03-07', '2026-03-08', '2026-03-09',

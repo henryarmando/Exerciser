@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react-native';
 
 import { fakePhone, type FakePhone } from './fakePhone';
-import { choose, openApp, tap, type } from './openApp';
+import { choose, openApp, openTab, tap, type } from './openApp';
 import { add } from './planning';
 import {
   amongTrees, inPocket, JOGGING, openSky, place, record, roundTheBlock, RUNNING, standStill, straight, STROLLING,
@@ -99,6 +99,12 @@ describe('A run to a Target distance', () => {
     isDoing('Workout complete');
     expect(phone.heard.at(-1)).toBe('09:01:50 workoutComplete');
     expect(screen.getByRole('button', { name: 'Run, 0.26 miles in 1 minute 45 seconds' })).toBeVisible();
+    await passTime(phone, 1);
+    await tap('Done');
+    await openTab('Reports');
+    expect(screen.getByLabelText(/^Run, .*1 minute 45 seconds/)).toHaveProp(
+      'accessibilityLabel', expect.stringContaining('0.26 miles'), // Adds to the totals of both
+    );
   });
 
   test('waits before the next Exercise even without a Rest between them', async () => {

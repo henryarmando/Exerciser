@@ -14,6 +14,7 @@ import type { Day } from './plan/day';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { ChooseExerciseScreen } from './screens/ChooseExerciseScreen';
 import { CorrectResultScreen } from './screens/CorrectResultScreen';
+import { DayScreen } from './screens/DayScreen';
 import { EndEarlyScreen } from './screens/EndEarlyScreen';
 import { ExerciseFormScreen } from './screens/ExerciseFormScreen';
 import { ExerciseItemScreen } from './screens/ExerciseItemScreen';
@@ -32,6 +33,8 @@ import { SessionProvider, useWaitingSession } from './session/SessionContext';
 /** The screens that open over the tabs, and what each needs to be told. */
 export type Screens = {
   Tabs: undefined;
+  /** What was planned and done on a day, opened from the calendar. */
+  Day: { day: Day };
   /** Without an Exercise, it makes a new one. */
   ExerciseForm: { exerciseId?: number };
   /** The screens that plan a day work the same for any day. */
@@ -97,6 +100,7 @@ function AllScreens() {
       screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_bottom' }}
     >
       <Stack.Screen name="Tabs" component={AllTabs} />
+      <Stack.Screen name="Day" component={DayScreen} />
       <Stack.Screen name="ExerciseForm" component={ExerciseFormScreen} />
       <Stack.Screen name="ChooseExercise" component={ChooseExerciseScreen} />
       <Stack.Screen name="ExerciseItem" component={ExerciseItemScreen} />

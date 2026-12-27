@@ -8,11 +8,12 @@ import { Button } from '../look/Button';
 import { AmountFields, FormScreen, Missing } from '../look/Form';
 import { usePlan } from '../plan/usePlan';
 import type { RestItem } from '../plan/workout';
+import { DayOver } from './DayOver';
 
 /** Changes or deletes a Rest in a day's Workout. */
 export function RestScreen({ route, navigation }: NativeStackScreenProps<Screens, 'Rest'>) {
   const { day, itemId } = route.params;
-  const { workout, change, remove } = usePlan(day);
+  const { workout, isOver, change, remove } = usePlan(day);
   const { amountFrom, textsFor } = useAmounts();
   // Kept as it was, so the form doesn't change while it closes after deleting
   const [original] = useState(
@@ -36,6 +37,7 @@ export function RestScreen({ route, navigation }: NativeStackScreenProps<Screens
     remove(itemId);
   }
 
+  if (isOver) return <DayOver onClose={navigation.goBack} />;
   return (
     <FormScreen
       title="Rest"

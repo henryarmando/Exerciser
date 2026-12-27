@@ -19,6 +19,7 @@ import {
   type Part, type Session, type SessionExercise, type SessionInProgress,
 } from '../session/session';
 import { useRun, useSession, useSessionTime } from '../session/SessionContext';
+import { MAY_BE_OFF, useResultInWords } from '../session/useResultInWords';
 import { countExercises, midSentence, nameOf, progressOf } from '../session/words';
 
 /** Guides the user through a Session. It goes on when they leave this screen. */
@@ -247,8 +248,6 @@ function ResultDial({ item, isPaused }: { item: SessionExercise; isPaused: boole
   );
 }
 
-const MAY_BE_OFF = 'GPS was weak. Check the distance';
-
 /** What the user should know about how a run is measured, and how far a timed one is. Keeps its place when empty. */
 function RunNote({ run, isPaused }: { run: SessionExercise; isPaused: boolean }) {
   const { distanceSoFar } = useAmounts();
@@ -389,16 +388,8 @@ function Done({ session, onCorrect, onClose }: DoneProps) {
 
 /** Every Exercise with its Result. Each opens to be corrected. */
 function WhatWasDone({ session, onCorrect }: Pick<DoneProps, 'session' | 'onCorrect'>) {
-  const { setsInWords } = useAmounts();
+  const resultInWords = useResultInWords();
   const { timer } = useColors();
-
-  function resultInWords({ target, result, skipped }: SessionExercise) {
-    const { sets, weight, mayBeOff } = result;
-    if (sets.length === 0) return skipped ? 'Skipped' : 'Not done';
-    const words = setsInWords(target.type, sets, weight);
-    const count = sets.length < target.sets ? `, ${sets.length} of ${target.sets} sets` : '';
-    return `${words}${count}${mayBeOff ? `. ${MAY_BE_OFF}` : ''}`;
-  }
 
   return (
     <View style={styles.results}>

@@ -108,8 +108,8 @@ def tap(text):
 
 
 def open_tab(name):
-    button = wait_until(lambda: find_tab(name, nodes()), f"the {name} tab")
-    adb("shell", "input", "tap", *map(str, centre(button)))
+    wait_until(lambda: find_tab(name, nodes()) is not None, f"the {name} tab")
+    adb("shell", "input", "tap", *map(str, centre(find_tab(name, nodes()))))
     wait_until(lambda: is_open(name), f"the {name} screen")
 
 

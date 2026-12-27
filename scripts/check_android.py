@@ -175,7 +175,7 @@ def add(exercise, **fields):
 def rows(on_screen):
     """The Exercises planned, from top to bottom."""
     labels = {label.split(",")[0]: place for _, label, place in on_screen
-              if re.match(r"(Plank|Push-ups|Wall sit), .* set", label)}
+              if re.match(r"(Plank|Push-ups|Wall sit), .* set", label) and place[3] > place[1]}  # Upside down if out of view
     return sorted(labels, key=lambda name: labels[name][1]), labels
 
 
@@ -196,11 +196,14 @@ def drag():
     for _ in range(2):
         sh(f"input swipe {width // 2} {int(height * .6)} {width // 2} {int(height * .35)} 300")
     time.sleep(1.5)
-    before, places = rows(nodes())
-    if "Push-ups" not in places:
-        sh(f"input swipe {width // 2} {int(height * .4)} {width // 2} {int(height * .48)} 600")
-        time.sleep(1.5)
+    for _ in range(6):
         before, places = rows(nodes())
+        if "Push-ups" in places and places["Push-ups"][3] - places["Push-ups"][1] > 230:  # All 80 of it in view
+            break
+        sh(f"input swipe {width // 2} {int(height * .4)} {width // 2} {int(height * .47)} 600")
+        time.sleep(1.5)
+    else:
+        give_up("Couldn't scroll to Push-ups")
     picture("before-drag")
     print("Before the drag:", before, places)
     _, top, right, bottom = places["Push-ups"]
@@ -216,13 +219,9 @@ def drag():
     after, places_after = rows(nodes())
     picture("after-drag")
     print("After the drag:", after, places_after)
-    for _ in range(2):
-        sh(f"input swipe {width // 2} {int(height * .4)} {width // 2} {int(height * .65)} 300")
-    time.sleep(1.5)
-    order, places = rows(nodes())
-    check("Dragging reorders the list", order == ["Push-ups", "Plank", "Wall sit"], order)
-    check("Holding a row at the edge scrolls the list", places_after.get("Push-ups", (0, 0))[1] >= edge - 200
-          and places_after.get("Push-ups") == places.get("Push-ups"), "Same place as when scrolled to the top")
+    check("Dragging reorders the list", after == ["Push-ups", "Plank", "Wall sit"], after)
+    scrolled = places_after["Wall sit"][1] - places["Wall sit"][1] if "Wall sit" in places_after else None
+    check("Holding a row at the edge scrolls the list", scrolled and scrolled > 60, f"By {scrolled} pixels")
 
 
 def start(first_time):
