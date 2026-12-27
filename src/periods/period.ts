@@ -41,6 +41,28 @@ export function periodAfter({ kind, first }: Period, by: number): Period {
   }
 }
 
+/**
+ * The day that was as far into the period before as this one is into its own: as many days into a
+ * week, or the same date in a month or year. A month too short for that date is taken to its end.
+ */
+export function samePointBefore({ kind }: Period, day: Day): Day {
+  const [year, month, date] = numbersOf(day);
+  const within = (ofYear: number, ofMonth: number) => {
+    const [same, end] = [dayAt(ofYear, ofMonth, date), dayAt(ofYear, ofMonth + 1, 0)];
+    return same < end ? same : end;
+  };
+  switch (kind) {
+    case 'day':
+      return dayAt(year, month, date - 1);
+    case 'week':
+      return dayAt(year, month, date - 7);
+    case 'month':
+      return within(year, month - 1);
+    case 'year':
+      return within(year - 1, month);
+  }
+}
+
 export const isIn = ({ first, last }: Pick<Period, 'first' | 'last'>, day: Day) => first <= day && day <= last;
 
 export function daysOf({ first, last }: Pick<Period, 'first' | 'last'>): Day[] {

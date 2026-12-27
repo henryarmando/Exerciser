@@ -315,6 +315,23 @@ describe('Changing the Target', () => {
   }
 });
 
+test('whether GPS measures it Repeats too, and can be switched for one day', async () => {
+  const { phone } = await open();
+  await addRepeating('Run', { Miles: '1' }, 'Daily');
+  const run = 'Run, 1 mile, 1 set, repeats daily';
+  const gps = () => screen.getByRole('switch', { name: 'Measure distance with GPS' });
+  await tap(run);
+  expect(gps()).toBeChecked();
+  await choose('switch', 'Measure distance with GPS');
+  await tap('Save');
+  await tap(run);
+  expect(gps()).not.toBeChecked();
+  await tap('Cancel');
+  await goTo(phone, '2026-12-25');
+  await tap(run);
+  expect(gps()).toBeChecked();
+});
+
 describe('Removing', () => {
   test('from just this day leaves the others', async () => {
     const { phone } = await open();
@@ -702,7 +719,7 @@ describe('What is stored', () => {
     const phone = fakePhone({
       now: '2026-12-24T09:00',
       stored: JSON.stringify({
-        version: 9,
+        version: 10,
         welcomeDismissed: true,
         exercises: [
           { id: 1, name: 'Push-ups', description: '', category: 'Chest', trackingTypes: ['reps'] },

@@ -16,6 +16,7 @@ export const exercise = (id: number, exerciseId: number, target: object, restBet
   exerciseId,
   target: { sets: 1, weight: null, ...target },
   restBetweenSets,
+  gps: false,
 });
 export const rest = (id: number, seconds: number) => ({ id, kind: 'rest', seconds });
 
@@ -23,10 +24,10 @@ export const PLANK = exercise(1, 2, { type: 'time', amount: 60 });
 export const PUSH_UPS = exercise(2, 1, { type: 'reps', amount: 10 });
 export const RUN = exercise(3, 3, { type: 'distance', amount: 1609.344 });
 
-/** What the version before Sessions stored, with this planned for the 24th. */
+/** What the app stored, with this planned for the 24th. */
 export const planned = (...items: object[]) =>
   JSON.stringify({
-    version: 4,
+    version: 10,
     welcomeDismissed: true,
     exercises: library,
     nextExerciseId: 5,
@@ -38,7 +39,10 @@ export const planned = (...items: object[]) =>
       weekStart: 1,
       defaultRest: 60,
       automaticRests: true,
+      streakRules: [{ from: null, rule: 'every-other-day' }],
     },
+    sessions: {},
+    sessionInProgress: null,
   });
 
 export const passTime = (phone: FakePhone, seconds: number) => act(async () => phone.passTime(seconds));
@@ -53,5 +57,5 @@ export async function start(items: object[], options: Parameters<typeof fakePhon
 }
 
 export const isDoing = (name: string) => expect(screen.getByRole('header', { name })).toBeVisible();
-export const shows = (text: string) => expect(screen.getByText(text)).toBeVisible();
+export const shows = (text: string | RegExp) => expect(screen.getByText(text)).toBeVisible();
 export const saved = (phone: FakePhone) => JSON.parse(phone.storage.read()!);
