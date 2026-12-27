@@ -185,7 +185,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     try {
       // Android has to know from the start whether a Session will use location
       canMeasure = needsGps(prepare()) && (await phone.location.requestAccess());
-      await phone.whileLocked.requestNotificationAccess();
+      await phone.notifications.requestAccess();
       clock = steadyClock(phone.clock);
       const launched = prepare();
       movedAt = tappedAt = now();

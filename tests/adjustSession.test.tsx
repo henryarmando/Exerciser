@@ -518,7 +518,7 @@ describe('An update of the app', () => {
     await openApp(phone);
     await tap('Carry on');
     expect(saved(phone)).toMatchObject({
-      version: 12,
+      version: 13,
       sessions: {
         [DAY]: { day: DAY, startedAt: began, duration: 63, endedEarly: null, items: [{ ...push, skipped: false }] },
       },

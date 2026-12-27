@@ -124,15 +124,15 @@ test('a phone locked while it asks about notifications still offers the Session'
   const first = await start([PLANK]);
   await passTime(first.phone, 23);
   const { phone } = await reopen(first, '2026-12-24T10:00');
-  const { requestNotificationAccess } = phone.whileLocked;
-  phone.whileLocked.requestNotificationAccess = async () => {
+  const { requestAccess } = phone.notifications;
+  phone.notifications.requestAccess = async () => {
     phone.lock();
     return true;
   };
   await tap('Carry on');
   await unlock(phone);
   isDoing(OFFER);
-  phone.whileLocked.requestNotificationAccess = requestNotificationAccess;
+  phone.notifications.requestAccess = requestAccess;
   await tap('Carry on');
   shows('Paused');
   shows('0:40');

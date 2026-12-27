@@ -1,8 +1,8 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, StackActions, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -11,14 +11,16 @@ import { ReachedGoalsProvider } from './goals/ReachedGoalsContext';
 import { TabBar } from './look/TabBar';
 import type { GoalKey } from './goals/goal';
 import type { Phone } from './phone/Phone';
-import { PhoneProvider, useAppearance } from './phone/PhoneContext';
+import { PhoneProvider, useAppearance, usePhone } from './phone/PhoneContext';
 import type { Period } from './periods/period';
 import type { Day } from './plan/day';
+import { useScheduledReminders } from './reminders/useScheduledReminders';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { ChooseExerciseScreen } from './screens/ChooseExerciseScreen';
 import { CorrectResultScreen } from './screens/CorrectResultScreen';
 import { DayScreen } from './screens/DayScreen';
 import { EndEarlyScreen } from './screens/EndEarlyScreen';
+import { EveningTimeScreen } from './screens/EveningTimeScreen';
 import { ExerciseFormScreen } from './screens/ExerciseFormScreen';
 import { ExerciseItemScreen } from './screens/ExerciseItemScreen';
 import { ExerciseReportScreen } from './screens/ExerciseReportScreen';
@@ -64,6 +66,8 @@ export type Screens = {
   ExerciseReport: { exerciseId: number; period?: Period };
   EndEarly: undefined;
   RestLength: undefined;
+  /** When the evening nudge comes. */
+  EveningTime: undefined;
   /** Without a Goal, it sets a new one. */
   GoalForm: { exerciseId: number; goal?: Pick<GoalKey, 'every' | 'type'> };
   /** Logs or edits a Hand-Logged Session. `changed` is what a screen on top of it came back with. */
@@ -99,9 +103,20 @@ export function App({ phone }: { phone: Phone }) {
 function Opened() {
   const { waiting } = useWaitingSession();
   const [decidedOn, setDecidedOn] = useState<Day | null>(null);
+  const { reminders } = usePhone();
+  const navigation = useNavigationContainerRef<Screens>();
+  useScheduledReminders();
+  useEffect(
+    () =>
+      reminders.onOpen(() => {
+        if (navigation.isReady()) navigation.dispatch(StackActions.popTo('Tabs', { screen: 'Today' }));
+      }),
+    [reminders, navigation],
+  );
   if (waiting) return <ResumeScreen session={waiting} onDecide={setDecidedOn} />;
   return (
     <NavigationContainer
+      ref={navigation}
       documentTitle={{ enabled: false }}
       initialState={
         decidedOn === null
@@ -133,6 +148,7 @@ function AllScreens() {
       <Stack.Screen name="ExerciseReport" component={ExerciseReportScreen} />
       <Stack.Screen name="EndEarly" component={EndEarlyScreen} />
       <Stack.Screen name="RestLength" component={RestLengthScreen} />
+      <Stack.Screen name="EveningTime" component={EveningTimeScreen} />
       <Stack.Screen name="GoalForm" component={GoalFormScreen} />
       <Stack.Screen name="HandLog" component={HandLogScreen} />
       <Stack.Screen name="HandLogItem" component={HandLogItemScreen} />

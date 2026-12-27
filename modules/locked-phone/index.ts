@@ -11,6 +11,7 @@ export interface NativeReading {
 type Events = {
   onWake(event: { id: number }): void;
   onLocation(reading: NativeReading): void;
+  onReminderOpened(): void;
 };
 
 declare class LockedPhoneModule extends NativeModule<Events> {
@@ -32,6 +33,11 @@ declare class LockedPhoneModule extends NativeModule<Events> {
   startLocation(): void;
   stopLocation(): void;
   keepScreenOn(on: boolean): void;
+  /** Takes a list of `Reminder` as JSON. */
+  replaceReminders(reminders: string): void;
+  canShowReminders(): boolean;
+  openNotificationSettings(): void;
+  wereNotificationsRefusedOnce(): boolean;
 }
 
 export const LockedPhone = requireNativeModule<LockedPhoneModule>('LockedPhone');

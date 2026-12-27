@@ -1,5 +1,6 @@
 package com.henryarmando.exerciser.lockedphone
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.location.LocationListener
@@ -15,7 +16,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import kotlin.math.ceil
 
 /**
- * The phone features that must work with the screen locked. React Native's own timers stop
+ * The phone features that must work with the screen locked, and reminders. React Native's own timers stop
  * when the screen does, so the app asks this module to wake it at exact times instead.
  */
 class LockedPhoneModule : Module() {
@@ -53,7 +54,7 @@ class LockedPhoneModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("LockedPhone")
-    Events("onWake", "onLocation")
+    Events("onWake", "onLocation", "onReminderOpened")
 
     OnCreate { sounds = appContext.reactContext?.let { Sounds(it) } }
 
@@ -113,6 +114,22 @@ class LockedPhoneModule : Module() {
     Function("startLocation") { startLocation() }
 
     Function("stopLocation") { locationManager.removeUpdates(locationListener) }
+
+    Function("replaceReminders") { reminders: String -> Reminders.replaceAll(context, reminders) }
+
+    Function("canShowReminders") { Reminders.canShow(context) }
+
+    Function("openNotificationSettings") { Reminders.openSettings(context) }
+
+    /** After one refusal Android asks once more. Before any, or after two, this is false. */
+    Function("wereNotificationsRefusedOnce") {
+      appContext.currentActivity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) ?: false
+    }
+
+    // Only when the app was running already. Otherwise it starts on Today anyway.
+    OnNewIntent { intent ->
+      if (Reminders.wasOpenedBy(intent)) sendEvent("onReminderOpened")
+    }
 
     Function("keepScreenOn") { on: Boolean ->
       handler.post {

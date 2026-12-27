@@ -259,8 +259,8 @@ describe('With the phone locked', () => {
 
 test('a phone locked before the Workout has begun starts nothing, and it can be started again', async () => {
   const phone = fakePhone({ stored: planned(PLANK) });
-  const { requestNotificationAccess } = phone.whileLocked;
-  phone.whileLocked.requestNotificationAccess = async () => {
+  const { requestAccess } = phone.notifications;
+  phone.notifications.requestAccess = async () => {
     phone.lock();
     return true;
   };
@@ -270,7 +270,7 @@ test('a phone locked before the Workout has begun starts nothing, and it can be 
   await passTime(phone, 63);
   expect(phone.heard).toEqual([]);
 
-  phone.whileLocked.requestNotificationAccess = requestNotificationAccess;
+  phone.notifications.requestAccess = requestAccess;
   await tap('Start workout');
   isDoing('Get ready');
 });

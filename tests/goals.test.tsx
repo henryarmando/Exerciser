@@ -600,7 +600,8 @@ test('an update from the version before Goals keeps everything and can set them'
   isButton('Weekly, 12 of 20 reps, 8 reps to go');
   expect(saved(phone)).toEqual({
     ...before,
-    version: 12,
+    version: 13,
+    settings: { ...before.settings, reminders: { workout: true, evening: true, eveningTime: '19:00' } },
     goals: [{ exerciseId: 1, every: 'week', type: 'reps', from: '2026-12-24', amount: 20, celebratedOn: null }],
   });
 });

@@ -58,6 +58,11 @@ export function dayBefore(day: Day): Day {
   return new Date(Date.UTC(year, month - 1, date - 1)).toISOString().slice(0, 10);
 }
 
+export function dayAfter(day: Day): Day {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, date + 1)).toISOString().slice(0, 10);
+}
+
 /** The number of the month's last day. */
 export function lastDateOf(month: Month) {
   const [year, number] = month.split('-').map(Number);

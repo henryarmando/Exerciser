@@ -15,6 +15,7 @@ import { dayOf } from '../plan/day';
 import type { Units } from '../settings/settings';
 import { useSettings } from '../settings/useSettings';
 import { ruleOn, withRuleFrom } from '../streak/streak';
+import { ReminderSettings } from './ReminderSettings';
 
 /** Each subject is its own section component. A new one only has to be added to the list here. */
 export function SettingsScreen() {
@@ -25,6 +26,7 @@ export function SettingsScreen() {
       <WeekSettings />
       <RestSettings />
       <StreakSettings />
+      <ReminderSettings />
     </TabScreen>
   );
 }

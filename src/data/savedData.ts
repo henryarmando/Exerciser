@@ -36,7 +36,7 @@ export interface SavedData {
   goals: GoalChange[];
 }
 
-const VERSION = 12;
+const VERSION = 13;
 
 /** Each step turns data of that version into the next one. */
 const upgrades: Record<number, (old: any) => object> = {
@@ -116,6 +116,11 @@ const upgrades: Record<number, (old: any) => object> = {
   },
   10: (old) => ({ ...old, version: 11, repeatingItems: [], usualTimes: [] }),
   11: (old) => ({ ...old, version: 12, goals: [] }),
+  12: (old) => ({
+    ...old,
+    version: 13,
+    settings: { ...old.settings, reminders: { workout: true, evening: true, eveningTime: '19:00' } },
+  }),
 };
 
 /** What the first version of the app started with. The upgrades add the rest. */

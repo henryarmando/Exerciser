@@ -1,4 +1,5 @@
 import type { AppearanceSettings, LocationReading, LockedNotification, Phone, SoundName } from '../src/phone/Phone';
+import { fakeReminders } from './fakeReminders';
 
 interface Options extends Partial<AppearanceSettings> {
   /** Local time, such as '2026-12-24T09:00'. */
@@ -35,6 +36,22 @@ export interface FakePhone extends Phone {
   isUsingLocation(): boolean;
   /** How often the app asked to use location. */
   locationRequests: number;
+  /** Every reminder that arrived, as "2026-12-24 07:00:00 Title. Text". */
+  reminded: string[];
+  /** The titles of the reminders on show now. */
+  remindersOnShow(): string[];
+  /** How often the app handed over its reminders. */
+  timesRemindersReplaced(): number;
+  /** The user taps a reminder while the app is open. */
+  openReminder(): void;
+  /** Turned off, and on again at this time. Close the app first. Whatever was on show is gone. */
+  restart(localTime: string): void;
+  /** The user allows or blocks notifications in the phone's own settings. */
+  changeNotificationAccess(isAllowed: boolean): void;
+  /** How often Android showed its question about notifications. */
+  notificationQuestions: number;
+  /** How often the app opened the phone's settings for its notifications. */
+  notificationSettingsOpened: number;
 }
 
 /** A phone whose clock, location, storage and settings the test controls. */
@@ -61,6 +78,11 @@ export function fakePhone({
   let locationAllowed = false;
   let locationRequests = 0;
   let notificationsAllowed = false;
+  let notificationQuestions = 0;
+  let notificationRefusals = 0;
+  let notificationSettingsOpened = 0;
+  const reminderTaps = listeners();
+  const reminders = fakeReminders(() => time, () => notificationsAllowed);
   let running: (LockedNotification & { usesLocation: boolean }) | null = null;
 
   const isAwake = () => !isLocked || (running !== null && !stopsLockedApps);
@@ -70,10 +92,25 @@ export function fakePhone({
     time = target;
   }
 
-  /** Moves time forward, stopping at every wake on the way unless the app is asleep. */
+  /** Android asks no more once it was refused twice. */
+  function askAboutNotifications() {
+    if (notificationsAllowed || notificationRefusals >= 2) return false;
+    notificationQuestions++;
+    notificationsAllowed = allowsNotifications;
+    if (!allowsNotifications) notificationRefusals++;
+    return true;
+  }
+
+  /** Moves time forward, stopping at every reminder and, unless the app is asleep, at every wake on the way. */
   function advanceTo(target: number) {
-    while (isAwake()) {
-      const next = [...wakes].sort((a, b) => a.at - b.at)[0];
+    for (;;) {
+      const next = isAwake() ? [...wakes].sort((a, b) => a.at - b.at)[0] : undefined;
+      const reminderAt = reminders.next();
+      if (reminderAt <= target && reminderAt <= (next?.at ?? Infinity)) {
+        moveTo(reminderAt);
+        reminders.settle();
+        continue;
+      }
       if (!next || next.at > target) break;
       wakes.delete(next);
       moveTo(Math.max(time, next.at));
@@ -120,8 +157,18 @@ export function fakePhone({
         return watchers.add(listener);
       },
     },
+    notifications: {
+      async requestAccess() {
+        askAboutNotifications();
+        return notificationsAllowed;
+      },
+      isAllowed: () => notificationsAllowed,
+      async turnOn() {
+        if (!askAboutNotifications()) notificationSettingsOpened++;
+      },
+    },
+    reminders: { replaceAll: reminders.replaceAll, onOpen: reminderTaps.add },
     whileLocked: {
-      requestNotificationAccess: async () => (notificationsAllowed = allowsNotifications),
       start(options) {
         if (isLocked) throw new Error('Android only allows this while the app is on screen');
         if (options.usesLocation && !locationAllowed) throw new Error('Android refuses location without access');
@@ -140,6 +187,26 @@ export function fakePhone({
     get locationRequests() {
       return locationRequests;
     },
+    reminded: reminders.arrived,
+    remindersOnShow: reminders.onShow,
+    timesRemindersReplaced: reminders.timesReplaced,
+    openReminder: () => reminderTaps.call(),
+    restart(localTime) {
+      wakes.clear();
+      running = null;
+      isLocked = false;
+      reminders.clearOnShow();
+      steady = 0;
+      time = new Date(localTime).getTime();
+      reminders.settle();
+    },
+    changeNotificationAccess: (isAllowed) => void (notificationsAllowed = isAllowed),
+    get notificationQuestions() {
+      return notificationQuestions;
+    },
+    get notificationSettingsOpened() {
+      return notificationSettingsOpened;
+    },
     notification() {
       if (!running || !notificationsAllowed) return null;
       const { title, clock } = running;
@@ -156,6 +223,7 @@ export function fakePhone({
       const jump = new Date(localTime).getTime() - time;
       time += jump;
       wakes.forEach((wake) => (wake.at += jump)); // The real phone counts how long is left, too
+      reminders.settle();
       ticks.call();
     },
     passTime: (seconds) => advanceTo(time + seconds * 1000),
