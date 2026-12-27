@@ -5,16 +5,16 @@ import { shortTotalTime, totalSetsInWords, totalTimeInWords } from '../amounts/a
 import { PeriodGoals } from '../goals/PeriodGoals';
 import { useGoals } from '../goals/useGoals';
 import { Bars } from '../look/charts/Bars';
-import { Columns } from '../look/charts/Columns';
 import { EmptyState } from '../look/EmptyState';
 import { Section } from '../look/Section';
 import { TabScreen } from '../look/TabScreen';
 import { categoryTints, tints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
-import { partsOf, type Period } from '../periods/period';
-import { howLongAgo, periodInWords, shortNameOf } from '../periods/words';
+import type { Period } from '../periods/period';
+import { howLongAgo, periodInWords } from '../periods/words';
 import { useToday } from '../phone/PhoneContext';
 import { dayOf, type Day } from '../plan/day';
+import { PeriodColumns } from '../reports/PeriodColumns';
 import { PeriodPicker } from '../reports/PeriodPicker';
 import { sessionsIn, setsByCategory, workoutsDone, workoutTime } from '../reports/totals';
 import { useHistory } from '../reports/useHistory';
@@ -57,7 +57,7 @@ export function ReportsScreen() {
               <PeriodGoals sessions={sessions} period={period} today={today} />
               {period.kind !== 'day' && <TimeChart sessions={sessions} period={period} today={today} />}
               <CategoryBreakdown sessions={sessions} />
-              <ExerciseTotalsList sessions={sessions} />
+              <ExerciseTotalsList sessions={sessions} period={period} />
             </View>
           ) : (
             <View key={`${period.kind} ${period.first}`}>
@@ -135,19 +135,14 @@ function Figure({ value, name, spoken }: { value: string; name: string; spoken: 
 }
 
 function TimeChart({ sessions, period, today }: PartProps) {
-  const parts = partsOf(period);
-  const columns = parts.map((part, index) => ({
-    name: periodInWords(part, today),
-    // The days of a month are too close together to name them all
-    shortName: period.kind === 'month' && index % 7 !== 0 ? null : shortNameOf(part, period),
-    value: workoutTime(sessionsIn(sessions, part)),
-  }));
   return (
     <Section title="Workout time">
       <View style={styles.chart}>
-        <Columns
-          title={`Workout time by ${parts[0].kind}`}
-          columns={columns}
+        <PeriodColumns
+          title="Workout time"
+          period={period}
+          today={today}
+          valueIn={(part) => workoutTime(sessionsIn(sessions, part))}
           inWords={totalTimeInWords}
         />
       </View>

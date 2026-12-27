@@ -485,6 +485,21 @@ describe('Reaching a Goal', () => {
     saysNot(/^Goal reached/);
   });
 
+  test('a Workout logged by hand can reach it', async () => {
+    await almost();
+    await leavePage();
+    await openTab('Calendar');
+    await tap('Wednesday 23 December, nothing planned');
+    await tap('Log by hand');
+    await tap('Add exercise');
+    await tap('Push-ups');
+    await type('Number of reps', '15');
+    await tap('Save');
+    await type('Duration, minutes', '10');
+    await tap('Save');
+    says('Goal reached. Push-ups, 100 reps this week');
+  });
+
   test('a higher Goal can be celebrated again', async () => {
     const { phone } = await almost();
     await leavePage();
@@ -563,9 +578,10 @@ describe('Reaching a Goal', () => {
 });
 
 test('an update from the version before Goals keeps everything and can set them', async () => {
+  const past = session('2026-12-20', 1, { reps: 12 })['2026-12-20'];
   const before = {
-    ...JSON.parse(planned(RUN)),
-    version: 8,
+    ...JSON.parse(planned({ ...RUN, gps: true })),
+    version: 10,
     settings: {
       units: { distance: 'kilometres', weight: 'pounds' },
       weekStart: 0,
@@ -573,7 +589,7 @@ test('an update from the version before Goals keeps everything and can set them'
       automaticRests: false,
       streakRules: [{ from: null, rule: 'every-day' }],
     },
-    sessions: session('2026-12-20', 1, { reps: 12 }),
+    sessions: { '2026-12-20': { ...past, handLogged: false, items: past.items.map((item) => ({ ...item, gps: false })) } },
     sessionInProgress: null,
   };
   const { phone } = await open({}, { stored: JSON.stringify(before) });
@@ -582,7 +598,7 @@ test('an update from the version before Goals keeps everything and can set them'
   isButton('Weekly, 12 of 20 reps, 8 reps to go');
   expect(saved(phone)).toEqual({
     ...before,
-    version: 9,
+    version: 11,
     goals: [{ exerciseId: 1, every: 'week', type: 'reps', from: '2026-12-24', amount: 20, celebratedOn: null }],
   });
 });

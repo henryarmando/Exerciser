@@ -20,6 +20,7 @@ import { dateInWords, dayOf, WEEKDAYS, weekdayOf } from '../plan/day';
 import { estimateSeconds } from '../plan/estimate';
 import { timeInWords } from '../plan/timeOfDay';
 import { usePlan } from '../plan/usePlan';
+import { canLogByHand } from '../session/handLog';
 import { useSession } from '../session/SessionContext';
 import { DayResults } from './DayResults';
 import { PastWorkout } from './PastWorkout';
@@ -38,15 +39,31 @@ export function DayScreen({ route, navigation }: NativeStackScreenProps<Screens,
   const state = dayStateOf(data, day, today);
   const session = data.sessions[day];
   // The Session has its own copy of what was planned, which later changes to the plan leave alone
-  const planned = session?.items ?? workout?.items;
+  // unless it was logged by hand, when it only holds what was done
+  const planned = session && !session.handLogged ? session.items : workout?.items;
   const year = day.slice(0, 4);
 
   function footer() {
     if (current?.day === day) {
       return <Button label="Return to workout" kind="main" onPress={() => navigation.navigate('Session', { day })} />;
     }
-    if (workout || isOver) return null;
-    return <Button label="Add exercise" kind="main" onPress={() => navigation.navigate('ChooseExercise', { day })} />;
+    const canAdd = !workout && !isOver;
+    const canLog = canLogByHand(data, day, today);
+    if (!canAdd && !canLog) return null;
+    return (
+      <>
+        {canAdd && (
+          <Button label="Add exercise" kind="main" onPress={() => navigation.navigate('ChooseExercise', { day })} />
+        )}
+        {canLog && (
+          <Button
+            label="Log by hand"
+            kind={isOver ? 'main' : 'quiet'}
+            onPress={() => navigation.navigate('HandLog', { day })}
+          />
+        )}
+      </>
+    );
   }
 
   return (
@@ -63,19 +80,26 @@ export function DayScreen({ route, navigation }: NativeStackScreenProps<Screens,
             icon="calendar"
             tint={tints.legs}
             title="Nothing planned"
-            message={isOver ? 'You had no workout this day.' : 'Leave it free, or add an exercise to plan a workout.'}
+            message={isOver ? 'If you exercised without the app, you can still log it.' : 'Leave it free, or add an exercise to plan a workout.'}
           />
         ) : (
           <View style={styles.state}>
             <DayMark state={state} size={44} />
-            <Words size={26} weight="bold" style={styles.stateName}>
-              {dayStates[state]}
-            </Words>
+            <View style={styles.stateWords}>
+              <Words size={26} weight="bold" style={styles.stateName}>
+                {dayStates[state]}
+              </Words>
+              {session?.handLogged && (
+                <Words size={16} color={colors.quietText}>
+                  Logged by hand
+                </Words>
+              )}
+            </View>
           </View>
         )}
-        {planned && (
+        {(planned || session) && (
           <View style={styles.durations}>
-            <Duration name="Planned duration" value={roughDuration(estimateSeconds(planned))} />
+            {planned && <Duration name="Planned duration" value={roughDuration(estimateSeconds(planned))} />}
             {session && (
               <Duration
                 name="Actual duration"
@@ -88,8 +112,17 @@ export function DayScreen({ route, navigation }: NativeStackScreenProps<Screens,
           <Section title="What you did">
             <DayResults
               session={session}
-              onCorrect={({ id }) => navigation.navigate('CorrectResult', { day, itemId: id })}
+              onCorrect={({ id }) =>
+                session.handLogged
+                  ? navigation.navigate('HandLog', { day })
+                  : navigation.navigate('CorrectResult', { day, itemId: id })
+              }
             />
+            {session.handLogged && (
+              <View style={styles.edit}>
+                <Button label="Edit session" onPress={() => navigation.navigate('HandLog', { day })} />
+              </View>
+            )}
           </Section>
         )}
         {workout && (
@@ -122,7 +155,9 @@ function Duration({ name, value }: { name: string; value: string }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   state: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 14 },
-  stateName: { flex: 1, letterSpacing: -0.5 },
+  stateWords: { flex: 1 },
+  stateName: { letterSpacing: -0.5 },
+  edit: { marginTop: 10 },
   durations: { flexDirection: 'row', gap: 16, marginBottom: 28, marginLeft: 4 },
   duration: { flex: 1, gap: 2 },
   time: { marginLeft: 4, marginTop: 2, marginBottom: 12 },

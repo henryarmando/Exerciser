@@ -10,6 +10,15 @@ import { hasFinishedExercise, hasResults, type Session, type SessionExercise } f
 export const sessionsIn = (sessions: Session[], period: Pick<Period, 'first' | 'last'>) =>
   sessions.filter(({ day }) => isIn(period, day));
 
+/** What was done of one Exercise: only the Sessions with any of it, and in them only that. */
+export const sessionsOf = (sessions: Session[], exerciseId: number): Session[] =>
+  sessions
+    .map((session) => ({
+      ...session,
+      items: session.items.filter((item) => item.kind === 'exercise' && item.exerciseId === exerciseId),
+    }))
+    .filter(hasResults);
+
 /** Reps, seconds and metres, each on its own. One that was never measured isn't there. */
 export type Totals = Partial<Record<TrackingType, number>>;
 
@@ -34,6 +43,16 @@ export function totalsByExercise(sessions: Session[]): ExerciseTotals[] {
   }
   return [...all.values()];
 }
+
+/** The total in one Tracking Type, over every Exercise in these Sessions. */
+export const totalOf = (sessions: Session[], type: TrackingType) =>
+  exercisesDone(sessions)
+    .flatMap(({ result }) => result.sets)
+    .reduce((total, set) => total + (set[type] ?? 0), 0);
+
+/** The heaviest weight anything was done with, in kilograms, or 0 without any. */
+export const heaviestIn = (sessions: Session[]) =>
+  Math.max(0, ...exercisesDone(sessions).map(({ result }) => result.weight ?? 0));
 
 /** The Sets done in each Category, most first. The Categories are those the Exercises had at the time. */
 export function setsByCategory(sessions: Session[]): { category: Category; sets: number }[] {

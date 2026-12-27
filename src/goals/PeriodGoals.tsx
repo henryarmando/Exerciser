@@ -40,7 +40,7 @@ export function PeriodGoals({ sessions, period, today }: { sessions: Session[]; 
           progress={progress}
           isOver={isOver}
           hint="Opens the exercise and all its goals"
-          onPress={() => navigate('ExerciseReport', { exerciseId: exercise.id })}
+          onPress={() => navigate('ExerciseReport', { exerciseId: exercise.id, period })}
         />
       ))}
     </Section>

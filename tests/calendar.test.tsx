@@ -323,7 +323,8 @@ describe('Opening a day', () => {
     expect(screen.getByLabelText('Planned duration, about 5 minutes')).toBeVisible();
     expect(screen.queryByLabelText(/^Actual/)).toBeNull();
     expect(within(screen.getByLabelText('Workout')).queryAllByRole('button')).toEqual([]);
-    expect(screen.getAllByRole('button').map((each) => each.props.accessibilityLabel ?? 'Back')).toEqual(['Back']);
+    expect(screen.queryByRole('button', { name: 'Add exercise' })).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(2); // Back, and logging it by hand
   });
 
   test('a past day with nothing planned offers nothing to add', async () => {

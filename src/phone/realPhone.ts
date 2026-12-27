@@ -1,5 +1,5 @@
 import Store from 'expo-sqlite/kv-store';
-import { PermissionsAndroid, Platform, Share, Vibration } from 'react-native';
+import { PermissionsAndroid, Platform, Vibration } from 'react-native';
 
 import { LockedPhone } from '../../modules/locked-phone';
 import { version } from '../../package.json';
@@ -85,5 +85,4 @@ export const realPhone: Phone = {
       };
     },
   },
-  shareText: (text) => void Share.share({ message: text }),
 };
