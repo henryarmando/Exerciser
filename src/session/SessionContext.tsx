@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { useSavedDataStore } from '../data/SavedDataContext';
 import { useExercises } from '../exercises/useExercises';
@@ -15,7 +15,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const saved = useSavedDataStore();
   const [runner] = useState(() => createSessionRunner(phone, saved));
   useEffect(() => runner.close, [runner]);
+  // Before anything is drawn, so that one from an earlier day isn't offered for a moment
+  useLayoutEffect(() => {
+    runner.endWaitingFromEarlierDay();
+    return phone.clock.onTick(runner.endWaitingFromEarlierDay);
+  }, [runner, phone]);
   return <SessionContext.Provider value={runner}>{children}</SessionContext.Provider>;
+}
+
+/** The Session the app was closed on, if the user has yet to say what to do with it. */
+export function useWaitingSession() {
+  const { onChange, waiting, carryOn, endWaiting } = useRunner();
+  return { waiting: useSyncExternalStore(onChange, waiting), carryOn, endWaiting };
 }
 
 function useRunner() {
