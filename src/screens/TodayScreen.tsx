@@ -91,10 +91,10 @@ export function TodayScreen() {
           title={done ? 'Done for today' : 'Nothing planned today'}
           message={
             done
-              ? 'Enjoy the rest. Open today in the calendar to see what you did.'
+              ? 'Well done. Open today in the calendar to see what you did.'
               : isFirstTime
                 ? 'Add an exercise to plan your first workout. Then press "Start workout", and Exerciser guides you through it.'
-                : 'Enjoy the rest, or add an exercise to start a workout for today.'
+                : 'Enjoy your rest day, or add an exercise to start a workout for today.'
           }
         />
       )}

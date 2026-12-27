@@ -8,9 +8,10 @@ import { Button } from '../look/Button';
 import { FormScreen } from '../look/Form';
 import { useColors } from '../look/theme';
 import { Words } from '../look/Words';
-import { dayInWords, type Day } from '../plan/day';
+import { dayAndYearInWords } from '../plan/day';
 import { timeInWords } from '../plan/timeOfDay';
 import { hasResults } from '../session/session';
+import { plural } from '../text';
 
 const problems: Record<Exclude<RestoringState['state'], 'choosing' | 'opening' | 'ready'>, string> = {
   'too-new': 'This backup was made by a newer version of Exerciser. Install the latest version, then restore it.',
@@ -108,20 +109,17 @@ export function Contents({ data: { sessions, exercises } }: { data: SavedData })
   return (
     <>
       <Words size={17} style={styles.line}>
-        {last ? `${count(days.length, 'workout')} done, the last on ${dateInWords(last)}` : 'No workouts done yet'}
+        {last ? `${plural(days.length, 'workout')} done, the last on ${dayAndYearInWords(last)}` : 'No workouts done yet'}
       </Words>
       <Words size={17} style={styles.line}>
-        {count(exercises.length, 'exercise')} in the library
+        {plural(exercises.length, 'exercise')} in the library
       </Words>
     </>
   );
 }
 
-const count = (number: number, one: string) => `${number} ${number === 1 ? one : `${one}s`}`;
-const dateInWords = (day: Day) => `${dayInWords(day)} ${day.slice(0, 4)}`;
-
 /** "Thursday 24 December 2026 at 9:00 am" */
-export const madeInWords = ({ madeOn, madeAt }: Backup) => `${dateInWords(madeOn)} at ${timeInWords(madeAt)}`;
+export const madeInWords = ({ madeOn, madeAt }: Backup) => `${dayAndYearInWords(madeOn)} at ${timeInWords(madeAt)}`;
 
 const styles = StyleSheet.create({
   message: { lineHeight: 25, marginTop: 10, marginLeft: 4 },

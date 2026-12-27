@@ -11,11 +11,12 @@ import { Words } from '../look/Words';
 import { periodOf } from '../periods/period';
 import { useToday } from '../phone/PhoneContext';
 import { dayOf } from '../plan/day';
+import { sessionsOf } from '../reports/totals';
 import { useHistory } from '../reports/useHistory';
 import { useSettings } from '../settings/useSettings';
 import { goalKeysOf, goalsOf, isSameGoal } from './goal';
 import { GoalRow } from './GoalRow';
-import { amountsOf, progressOf } from './progress';
+import { goalProgressIn } from './progress';
 import { goalNames } from './useGoalInWords';
 import { useGoals } from './useGoals';
 
@@ -27,13 +28,13 @@ export function GoalsSection({ exerciseId }: { exerciseId: number }) {
   const { exercises } = useExercises();
   const { weekStart } = useSettings().settings;
   const today = dayOf(useToday());
-  const history = useHistory(today);
+  const history = sessionsOf(useHistory(today), exerciseId);
   if (!exercises.some(({ id }) => id === exerciseId)) return null;
 
   const current = goalKeysOf(goals, exerciseId).flatMap((key) => {
     const period = periodOf(key.every, today, weekStart);
     const goal = goalsOf(goals, period).find((each) => isSameGoal(each, key));
-    return goal ? [progressOf(goal, period, amountsOf(history, key))] : [];
+    return goal ? [goalProgressIn(period, goal, history)] : [];
   });
   return (
     <Section title="Goals">

@@ -1,17 +1,13 @@
 import type { SavedData } from '../data/savedData';
 import type { Reminder } from '../phone/Phone';
 import { dayAfter, dayOf, type Day } from '../plan/day';
-import { timeInWords } from '../plan/timeOfDay';
-import { workoutOn } from '../plan/usePlan';
-import { hasResults } from '../session/session';
-import { streakAtRiskOn } from '../streak/streak';
-import { streakHistoryOf } from '../streak/useStreak';
+import { workoutOn } from '../plan/plan';
+import { timeInWords, timeOf } from '../plan/timeOfDay';
+import { hasResults, SEEMS_ABANDONED } from '../session/session';
+import { streakAtRiskOn, streakHistoryOf, streakInWords } from '../streak/streak';
 
 /** Enough for a Workout that Repeats monthly to be remembered by someone who opens the app only for it. */
 const DAYS_AHEAD = 90;
-
-/** How long after a Session last got somewhere without finishing an Exercise it seems abandoned, in milliseconds. */
-const SEEMS_ABANDONED = 60 * 60 * 1000;
 
 /**
  * Every reminder from today on, if nothing changes and nothing more is done. That is exactly what is
@@ -33,7 +29,7 @@ function remindersOn(day: Day, data: SavedData): Reminder[] {
   const workoutAt = time ? `${day}T${time}` : null;
   const eveningAt = reminders.evening ? eveningOf(day, data) : null;
   const streak = eveningAt ? streakAtRiskOn(day, streakHistoryOf(data)) : 0;
-  const length = `${streak} ${streak === 1 ? 'workout day' : 'workout days'}`;
+  const length = streakInWords(streak);
 
   const all: Reminder[] = [];
   // Two at the same moment would be one too many
@@ -77,6 +73,6 @@ function eveningOf(day: Day, { settings, sessionInProgress }: SavedData): string
   if (sessionInProgress?.day !== day) return evening;
   const abandoned = new Date(sessionInProgress.partStartedAt + SEEMS_ABANDONED);
   if (dayOf(abandoned) > day) return null; // Too late to do anything about it
-  const from = `${dayOf(abandoned)}T${abandoned.toTimeString().slice(0, 5)}`;
+  const from = `${dayOf(abandoned)}T${timeOf(abandoned)}`;
   return from > evening ? from : evening;
 }

@@ -5,7 +5,7 @@ import { useExercises } from '../exercises/useExercises';
 import { useShowing, useWhileShowing } from '../look/Showing';
 import { usePhone } from '../phone/PhoneContext';
 import type { Day } from '../plan/day';
-import { workoutOn } from '../plan/usePlan';
+import { workoutOn } from '../plan/plan';
 import type { SessionItem } from './session';
 import { createSessionRunner, type SessionRunner } from './sessionRunner';
 
@@ -19,16 +19,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => runner.close, [runner]);
   // Before anything is drawn, so that one from an earlier day isn't offered for a moment
   useLayoutEffect(() => {
-    runner.endWaitingFromEarlierDay();
-    return phone.clock.onTick(runner.endWaitingFromEarlierDay);
+    runner.endFromEarlierDay();
+    return phone.clock.onTick(runner.endFromEarlierDay);
   }, [runner, phone]);
   return <SessionContext.Provider value={runner}>{children}</SessionContext.Provider>;
 }
 
 /** The Session the app was closed on, if the user has yet to say what to do with it. */
-export function useWaitingSession() {
-  const { onChange, waiting, carryOn, endWaiting } = useRunner();
-  return { waiting: useSyncExternalStore(onChange, waiting), carryOn, endWaiting };
+export function useInterruptedSession() {
+  const { onChange, interrupted, carryOn, endInterrupted } = useRunner();
+  return { interrupted: useSyncExternalStore(onChange, interrupted), carryOn, endInterrupted };
 }
 
 function useRunner() {

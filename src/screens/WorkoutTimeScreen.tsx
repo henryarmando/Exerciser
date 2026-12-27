@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import type { Screens } from '../App';
 import { Button } from '../look/Button';
-import { Choice, Choices, FormScreen, Label, Missing } from '../look/Form';
+import { FormScreen, Missing, OneOf } from '../look/Form';
 import { tints } from '../look/theme';
 import { usePhone } from '../phone/PhoneContext';
 import { WEEKDAYS, weekdayOf } from '../plan/day';
@@ -38,11 +38,6 @@ export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<
   }
 
   if (isOver) return <DayOver onClose={navigation.goBack} />;
-  const dayLabels = {
-    this: 'Just this day',
-    weekday: `This and future ${WEEKDAYS[weekdayOf(route.params.day)]}s`,
-    all: 'This and all future days',
-  };
   return (
     <FormScreen
       title="Time"
@@ -55,28 +50,29 @@ export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<
         </>
       }
     >
-      <Label>When</Label>
-      <Choices>
-        <Choice role="radio" label="Any time" tint={tints.chest} isChosen={!isSet} onPress={() => setIsSet(false)} />
-        <Choice role="radio" label="At a set time" tint={tints.chest} isChosen={isSet} onPress={() => setIsSet(true)} />
-      </Choices>
+      <OneOf
+        label="When"
+        tint={tints.chest}
+        options={[
+          { value: false, name: 'Any time' },
+          { value: true, name: 'At a set time' },
+        ]}
+        chosen={isSet}
+        onChoose={setIsSet}
+      />
       {isSet && <TimeFields entry={entry} onChange={setEntry} />}
       {hasRepeating && (
-        <>
-          <Label>On which days</Label>
-          <Choices>
-            {(['this', 'weekday', 'all'] as const).map((each) => (
-              <Choice
-                key={each}
-                role="radio"
-                label={dayLabels[each]}
-                tint={tints.legs}
-                isChosen={each === days}
-                onPress={() => setDays(each)}
-              />
-            ))}
-          </Choices>
-        </>
+        <OneOf
+          label="On which days"
+          tint={tints.legs}
+          options={[
+            { value: 'this', name: 'Just this day' },
+            { value: 'weekday', name: `This and future ${WEEKDAYS[weekdayOf(route.params.day)]}s` },
+            { value: 'all', name: 'This and all future days' },
+          ]}
+          chosen={days}
+          onChoose={setDays}
+        />
       )}
     </FormScreen>
   );

@@ -14,7 +14,7 @@ import { heaviestIn, sessionsIn, totalOf } from '../reports/totals';
 import type { Session } from '../session/session';
 import { GrowthInWords } from './GrowthInWords';
 
-interface TrendProps {
+interface ChartProps {
   /** Every Session with the Exercise, and only what was done of it. */
   history: Session[];
   period: Period;
@@ -22,7 +22,7 @@ interface TrendProps {
 }
 
 /** One Tracking Type of an Exercise over a period: its total, its Growth and its chart. */
-export function TotalTrend({ history, period, today, type }: TrendProps & { type: TrackingType }) {
+export function TotalChart({ history, period, today, type }: ChartProps & { type: TrackingType }) {
   const colors = useColors();
   const { totalInWords } = useAmounts();
   const when = howLongAgo(period, today).toLowerCase();
@@ -59,7 +59,7 @@ export function TotalTrend({ history, period, today, type }: TrendProps & { type
 }
 
 /** The weights used over a period. They aren't added up, so it is the heaviest that counts. */
-export function WeightTrend({ history, period, today }: TrendProps) {
+export function WeightChart({ history, period, today }: ChartProps) {
   const colors = useColors();
   const { weightInWords } = useAmounts();
   if (heaviestIn(sessionsIn(history, period)) === 0) return null;

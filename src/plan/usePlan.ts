@@ -21,8 +21,6 @@ import { partOn, type Every, type PlannedExercise } from './repeat';
 import type { TimeOfDay } from './timeOfDay';
 import { tidy, type ExerciseItem, type RestItem, type WorkoutItem } from './workout';
 
-export { workoutOn } from './plan';
-
 /** Which days a change is for: just this one, or also those after it. */
 export type Days = 'this' | 'future';
 

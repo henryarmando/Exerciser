@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react-native';
 
 import { fakePhone } from './fakePhone';
 import { doAction, drag, openApp, pressBack, tap, type, wait } from './openApp';
-import { topOf } from './planning';
+import { topOf, workout } from './planning';
 import { exercise, isDoing, passTime, planned, PLANK, PUSH_UPS, rest, RUN, saved, shows, start } from './sessions';
 
 const DAY = '2026-12-24';
@@ -237,8 +237,16 @@ describe('Reordering', () => {
     await tap('Complete exercise');
     await passTime(phone, 30);
     isDoing('TRX rows');
-    expect(saved(phone).workouts[DAY].items.map(({ id }: { id: number }) => id)).toEqual([2, 8, 1, 9, 3, 6]);
-    expect(progress(phone).items.map(({ id }: { id: number }) => id)).toEqual([2, 8, 6, 9, 3, 1]);
+    await tap('End early');
+    await tap('End workout');
+    const results = screen.getAllByHintText('Opens it to correct what you did').map((row) => row.props.accessibilityLabel);
+    expect(results).toEqual(['Push-ups, 10 reps', 'TRX rows, Not done', 'Run, Not done', 'Plank, Not done']);
+    await passTime(phone, 1);
+    await tap('Done');
+    expect(workout()).toEqual([
+      'Push-ups, 10 reps, 1 set', 'Rest for 30 seconds, after Push-ups', 'Plank, 1 minute, 1 set',
+      'Rest for 45 seconds, after Plank', 'Run, 1 mile, 1 set', 'Add rest after Run', 'TRX rows, 8 reps, 3 sets',
+    ]);
   });
 
   test('timers go on meanwhile without losing a beep, and the list follows', async () => {
@@ -298,10 +306,7 @@ describe('Correcting a Result', () => {
     await passTime(phone, 2);
     isDoing('Plank');
     expect(phone.heard.at(-1)).toBe('09:00:49 countdown');
-    expect(progress(phone).items[0]).toMatchObject({
-      target: { amount: 10, weight: 9.0718474 },
-      result: { sets: [{ reps: 10 }, { reps: 7 }], weight: 11.33980925 },
-    });
+    expect(progress(phone).items[0].target).toMatchObject({ amount: 10, weight: 9.0718474 }); // No screen shows it
 
     await passTime(phone, 60);
     expect(screen.getByRole('button', { name: 'Push-ups, 10, 7 reps with 25 pounds' })).toBeVisible();
@@ -320,8 +325,8 @@ describe('Correcting a Result', () => {
     expect(phone.heard.at(-1)).toBe('09:01:10 workoutComplete');
     await tap('Save');
     isDoing('Workout complete');
-    expect(session(phone).items[0].result.sets).toEqual([{ reps: 12 }]);
-    expect(session(phone).items[1].result.sets).toEqual([{ time: 60 }]);
+    expect(screen.getByRole('button', { name: 'Push-ups, 12 reps' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Plank, 1 minute' })).toBeVisible();
   });
 
   test('on the finish screen, in the chosen units, and only what is retyped changes', async () => {
@@ -353,7 +358,8 @@ describe('Correcting a Result', () => {
     await type('Seconds', '15');
     await passTime(phone, 30); // The Rest and the second Set
     await tap('Save');
-    expect(progress(phone).items[0].result.sets).toEqual([{ time: 15 }, { time: 20 }]);
+    await passTime(phone, 8 + 20);
+    expect(screen.getByRole('button', { name: 'Plank, 15 seconds, 20 seconds, 20 seconds' })).toBeVisible();
   });
 
   test("an emptied Set wasn't done, and one Skipped by mistake can be filled in", async () => {
@@ -364,12 +370,14 @@ describe('Correcting a Result', () => {
     await tap('Correct push-ups');
     await type('Number of reps', '9');
     await tap('Save');
-    expect(progress(phone).items[0]).toMatchObject({ skipped: false, result: { sets: [{ reps: 9 }] } });
 
     await tap('Correct push-ups');
+    expect(screen.getByLabelText('Number of reps')).toHaveDisplayValue('9');
     await type('Number of reps', '');
     await tap('Save');
-    expect(progress(phone).items[0]).toMatchObject(SKIPPED);
+    await tap('End early');
+    await tap('End workout');
+    expect(screen.getByRole('button', { name: 'Push-ups, Skipped' })).toBeVisible();
   });
 });
 

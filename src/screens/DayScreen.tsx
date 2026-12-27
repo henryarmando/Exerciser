@@ -1,6 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { roughDuration } from '../amounts/amounts';
 import { useAmounts } from '../amounts/useAmounts';
@@ -12,7 +11,7 @@ import { GoalsReached } from '../goals/GoalsReached';
 import { Button } from '../look/Button';
 import { EmptyState } from '../look/EmptyState';
 import { Section } from '../look/Section';
-import { TabScreen } from '../look/TabScreen';
+import { OverTabsScreen } from '../look/TabScreen';
 import { tints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import { useToday } from '../phone/PhoneContext';
@@ -30,7 +29,6 @@ import { WorkoutList } from './WorkoutList';
 /** What was planned for a day and what was done. Today and later days can be planned here too. */
 export function DayScreen({ route, navigation }: NativeStackScreenProps<Screens, 'Day'>) {
   const { day } = route.params;
-  const { bottom } = useSafeAreaInsets();
   const colors = useColors();
   const today = dayOf(useToday());
   const { data } = useSavedData();
@@ -69,83 +67,81 @@ export function DayScreen({ route, navigation }: NativeStackScreenProps<Screens,
   }
 
   return (
-    <View style={[styles.fill, { backgroundColor: colors.ground, paddingBottom: bottom + 14 }]}>
-      <TabScreen
-        title={WEEKDAYS[weekdayOf(day)]}
-        subtitle={today.startsWith(year) ? dateInWords(day) : `${dateInWords(day)} ${year}`}
-        action={<Button label="Back" kind="header" onPress={navigation.goBack} />}
-        footer={
-          question ? (
-            <>
-              {question}
-              {footer()}
-            </>
-          ) : (
-            footer()
-          )
-        }
-      >
-        <GoalsReached />
-        {state === 'nothing' ? (
-          <EmptyState
-            icon="calendar"
-            tint={tints.legs}
-            title="Nothing planned"
-            message={isOver ? 'If you exercised without the app, you can still log it.' : 'Leave it free, or add an exercise to plan a workout.'}
-          />
+    <OverTabsScreen
+      title={WEEKDAYS[weekdayOf(day)]}
+      subtitle={today.startsWith(year) ? dateInWords(day) : `${dateInWords(day)} ${year}`}
+      action={<Button label="Back" kind="header" onPress={navigation.goBack} />}
+      footer={
+        question ? (
+          <>
+            {question}
+            {footer()}
+          </>
         ) : (
-          <View style={styles.state}>
-            <DayMark state={state} size={44} />
-            <View style={styles.stateWords}>
-              <Words size={26} weight="bold" style={styles.stateName}>
-                {dayStates[state]}
-              </Words>
-              {session?.handLogged && (
-                <Words size={16} color={colors.quietText}>
-                  Logged by hand
-                </Words>
-              )}
-            </View>
-          </View>
-        )}
-        {(planned || session) && (
-          <View style={styles.durations}>
-            {planned && <Duration name="Planned duration" value={roughDuration(estimateSeconds(planned))} />}
-            {session && (
-              <Duration
-                name="Actual duration"
-                value={amountInWords({ type: 'time', amount: session.duration }) || '0 seconds'}
-              />
-            )}
-          </View>
-        )}
-        {session && (
-          <Section title="What you did">
-            <DayResults
-              session={session}
-              onCorrect={({ id }) =>
-                session.handLogged
-                  ? navigation.navigate('HandLog', { day })
-                  : navigation.navigate('CorrectResult', { day, itemId: id })
-              }
-            />
-            {session.handLogged && (
-              <View style={styles.edit}>
-                <Button label="Edit session" onPress={() => navigation.navigate('HandLog', { day })} />
-              </View>
-            )}
-          </Section>
-        )}
-        {workout && (
-          <Section title={isOver ? 'What was planned' : 'Your plan'}>
-            <Words size={17} color={colors.quietText} style={styles.time}>
-              {workout.time ? `At ${timeInWords(workout.time)}` : 'Any time'}
+          footer()
+        )
+      }
+    >
+      <GoalsReached />
+      {state === 'nothing' ? (
+        <EmptyState
+          icon="calendar"
+          tint={tints.legs}
+          title="Nothing planned"
+          message={isOver ? 'If you exercised without the app, you can still log it.' : 'Leave it free, or add an exercise to plan a workout.'}
+        />
+      ) : (
+        <View style={styles.state}>
+          <DayMark state={state} size={44} />
+          <View style={styles.stateWords}>
+            <Words size={26} weight="bold" style={styles.stateName}>
+              {dayStates[state]}
             </Words>
-            {isOver ? <PastWorkout items={workout.items} /> : <WorkoutList day={day} onArrange={onArrange} />}
-          </Section>
-        )}
-      </TabScreen>
-    </View>
+            {session?.handLogged && (
+              <Words size={16} color={colors.quietText}>
+                Logged by hand
+              </Words>
+            )}
+          </View>
+        </View>
+      )}
+      {(planned || session) && (
+        <View style={styles.durations}>
+          {planned && <Duration name="Planned duration" value={roughDuration(estimateSeconds(planned))} />}
+          {session && (
+            <Duration
+              name="Actual duration"
+              value={amountInWords({ type: 'time', amount: session.duration }) || '0 seconds'}
+            />
+          )}
+        </View>
+      )}
+      {session && (
+        <Section title="What you did">
+          <DayResults
+            session={session}
+            onCorrect={({ id }) =>
+              session.handLogged
+                ? navigation.navigate('HandLog', { day })
+                : navigation.navigate('CorrectResult', { day, itemId: id })
+            }
+          />
+          {session.handLogged && (
+            <View style={styles.edit}>
+              <Button label="Edit session" onPress={() => navigation.navigate('HandLog', { day })} />
+            </View>
+          )}
+        </Section>
+      )}
+      {workout && (
+        <Section title={isOver ? 'What was planned' : 'Your plan'}>
+          <Words size={17} color={colors.quietText} style={styles.time}>
+            {workout.time ? `At ${timeInWords(workout.time)}` : 'Any time'}
+          </Words>
+          {isOver ? <PastWorkout items={workout.items} /> : <WorkoutList day={day} onArrange={onArrange} />}
+        </Section>
+      )}
+    </OverTabsScreen>
   );
 }
 
@@ -164,7 +160,6 @@ function Duration({ name, value }: { name: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
   state: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 14 },
   stateWords: { flex: 1 },
   stateName: { letterSpacing: -0.5 },

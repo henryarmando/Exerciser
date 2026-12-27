@@ -4,18 +4,16 @@ import { StyleSheet, View } from 'react-native';
 
 import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
-import { TRACKING_TYPES, trackingLabels, type TrackingType } from '../exercises/exercise';
+import { missingAmounts, TRACKING_TYPES, trackingLabels, type TrackingType } from '../exercises/exercise';
 import { useExercises } from '../exercises/useExercises';
 import { Button } from '../look/Button';
-import { AmountFields, Choice, Choices, FormScreen, Label, Missing } from '../look/Form';
+import { AmountFields, FormScreen, Missing, OneOf } from '../look/Form';
 import { SwitchRow } from '../look/SettingRows';
 import { categoryTints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import { usePlan, type Days } from '../plan/usePlan';
 import type { ExerciseItem } from '../plan/workout';
 import { useSettings } from '../settings/useSettings';
-
-export const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
 import { DayOver } from './DayOver';
 import { RepeatFields, RepeatNow, type RepeatEntry } from './RepeatFields';
 import { WhichDays } from './WhichDays';
@@ -123,21 +121,13 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
     >
       {repeating && <WhichDays days={days} onChoose={setDays} />}
       {types.length > 1 && (
-        <>
-          <Label>Measure it by</Label>
-          <Choices>
-            {types.map((each) => (
-              <Choice
-                key={each}
-                role="radio"
-                label={trackingLabels[each]}
-                tint={categoryTints[exercise.category]}
-                isChosen={each === type}
-                onPress={() => chooseType(each)}
-              />
-            ))}
-          </Choices>
-        </>
+        <OneOf
+          label="Measure it by"
+          tint={categoryTints[exercise.category]}
+          options={types.map((value) => ({ value, name: trackingLabels[value] }))}
+          chosen={type}
+          onChoose={chooseType}
+        />
       )}
       <AmountFields measure={type} texts={amount} onChange={setAmount} />
       {type !== 'reps' && (

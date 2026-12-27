@@ -1,4 +1,4 @@
-import type { Category, TrackingType } from '../exercises/exercise';
+import type { Amounts, Category } from '../exercises/exercise';
 import type { Day } from '../plan/day';
 import type { ExerciseItem, RestItem } from '../plan/workout';
 
@@ -43,11 +43,19 @@ export interface SessionRest extends RestItem {
 /** What was achieved. Everything in it was really done, so all of it counts towards totals. */
 export interface Result {
   /** One for each Set done, each with whatever was measured, in seconds, metres or reps. Never zero. */
-  sets: Partial<Record<TrackingType, number>>[];
+  sets: Amounts[];
   /** In kilograms. */
   weight: number | null;
-  /** The GPS signal was poor for a while, so the distance may be off. Gone once the user corrects it. */
+  /**
+   * The GPS signal was poor for a while, or GPS found no distance at all, so the distance may be off or
+   * missing. Gone once the user corrects or confirms it.
+   */
   mayBeOff?: true;
+  /**
+   * The last of the Sets is a run that stopped before its Target, because the user skipped the rest of it
+   * or the Session ended. So the Exercise isn't finished. Gone once the user corrects it.
+   */
+  brokenOff?: true;
 }
 
 export interface SessionInProgress extends Omit<Session, 'duration' | 'endedEarly' | 'handLogged'> {
@@ -67,6 +75,8 @@ export interface SessionInProgress extends Omit<Session, 'duration' | 'endedEarl
 /** As it is stored. The app may be closed at any moment, and this is how far it is known to have got. */
 export interface StoredSession extends SessionInProgress {
   savedAt: number;
+  /** When something last happened in it. One stored by an earlier version doesn't say. */
+  activeAt?: number;
 }
 
 export type Part =
@@ -81,9 +91,12 @@ export type Part =
   /** After a run, until the user says they are back where they exercise. */
   | { kind: 'held'; item: number; set: number; seconds: null };
 
+/** How many Sets were done to their end. */
+export const setsFinished = ({ sets, brokenOff }: Result) => sets.length - (brokenOff ? 1 : 0);
+
 /** Whether every Set of its Target was done, however much was achieved in each. */
 export const isFinished = (item: SessionItem): item is SessionExercise =>
-  item.kind === 'exercise' && item.result.sets.length >= item.target.sets;
+  item.kind === 'exercise' && setsFinished(item.result) >= item.target.sets;
 
 /** Whether at least one Exercise was finished, which is what makes a day a Workout Day. */
 export const hasFinishedExercise = ({ items }: Pick<Session, 'items'>) => items.some(isFinished);
@@ -91,6 +104,10 @@ export const hasFinishedExercise = ({ items }: Pick<Session, 'items'>) => items.
 /** Whether anything at all was done, if only one Set. */
 export const hasResults = ({ items }: Pick<Session, 'items'>) =>
   items.some((item) => item.kind === 'exercise' && item.result.sets.length > 0);
+
+/** Whether GPS was on but found no distance at all. It is never guessed, so only the user can say what it was. */
+export const isDistanceMissing = ({ sets, mayBeOff }: Result) =>
+  mayBeOff === true && sets.length > 0 && sets.every(({ distance }) => !distance);
 
 const setsDone = ({ items }: Pick<Session, 'items'>) =>
   items.reduce((total, item) => total + (item.kind === 'exercise' ? item.result.sets.length : 0), 0);
@@ -114,6 +131,8 @@ export interface Change {
 const STARTING_COUNTDOWN = 3;
 const FINAL_COUNTDOWN = 3;
 const MORE_REST = 15;
+/** With nothing happening for this long, a Session seems abandoned. In milliseconds. */
+export const SEEMS_ABANDONED = 60 * 60 * 1000;
 
 export const isInProgress = (session: SessionInProgress | Session): session is SessionInProgress =>
   'part' in session;
@@ -166,27 +185,31 @@ export function ready(session: SessionInProgress, now: number): Change {
   return moveOn(session, items, partAfter(session, part), now);
 }
 
-/** Moves through every timer that has ended by now, each at the time it was planned to end. */
-export function advance(session: SessionInProgress, now: number): Change {
+/**
+ * Moves through every timer that has ended by now, each at the time it was planned to end. This and
+ * `completeSet` have to know whether GPS is on, because a run that nothing measures is taken to reach its Target.
+ */
+export function advance(session: SessionInProgress, now: number, isGpsOn: boolean): Change {
   let change: Change = { session, ended: null };
   while (isInProgress(change.session)) {
     const endsAt = partEndsAt(change.session);
     if (endsAt === null || endsAt > now) break;
-    change = endPart(change.session, endsAt);
+    change = endPart(change.session, endsAt, isGpsOn);
   }
   return change;
 }
 
 /** The user finished a Set that has no timer. At any other moment, this does nothing. */
-export function completeSet(session: SessionInProgress, now: number): Change {
+export function completeSet(session: SessionInProgress, now: number, isGpsOn: boolean): Change {
   const { part, pausedAt } = session;
   if (part.kind !== 'exercise' || part.seconds !== null || pausedAt !== null) return { session, ended: null };
-  return endPart(session, now);
+  return endPart(session, now, isGpsOn);
 }
 
 /**
  * Passes over the item, or only over the pause between two Sets. An Exercise of which nothing was
- * done takes the Rest after it along, because there is nothing to rest from.
+ * done takes the Rest after it along, because there is nothing to rest from. A run that got somewhere
+ * keeps that, and what follows it is held, as after any other run.
  */
 export function skip(session: SessionInProgress, now: number): Change {
   const { items, part } = session;
@@ -194,6 +217,10 @@ export function skip(session: SessionInProgress, now: number): Change {
   const item = items[part.item];
   if (item.kind === 'exercise' && part.kind === 'rest') {
     return moveOn(session, items, doing(item, part.item, part.set + 1), now);
+  }
+  if (item.kind === 'exercise' && part.kind === 'exercise' && session.covered > 0) {
+    const lastSet = { ...part, set: item.target.sets - 1 };
+    return moveOn(session, withRunStopped(session, now), partAfter(session, lastSet), now);
   }
   // After a run, what is left to pass over is the Rest
   const first = part.kind === 'held' ? part.item + 1 : part.item;
@@ -219,9 +246,13 @@ export function addToRest(session: SessionInProgress): SessionInProgress {
  * different: how far it got was measured, and is kept.
  */
 export function endEarly(session: SessionInProgress, reason: string | null, now: number): Change {
-  const items = session.covered > 0 ? withSetDone(session, session.pausedAt ?? now) : session.items;
+  const items = session.covered > 0 ? withRunStopped(session, now) : session.items;
   return { session: { ...finished(session, items, now), endedEarly: { reason } }, ended: null };
 }
+
+/** Ends one that nobody came back to, as Ended Early at the moment something last happened in it. */
+export const endAbandoned = (session: SessionInProgress, activeAt: number): Change =>
+  endEarly(pause(session, activeAt), null, activeAt);
 
 /**
  * The items that can still change places. What is going on now can't, nor can a Rest right after it.
@@ -253,7 +284,7 @@ export function latestExercise({ items, part }: SessionInProgress): SessionExerc
 
 export interface Correction {
   /** The Sets really done. */
-  sets: Result['sets'];
+  sets: Amounts[];
   /** How many Sets there were when the user began. Any done since then are kept. */
   replaces: number;
   weight: number | null;
@@ -266,7 +297,9 @@ export function correct<Any extends Pick<Session, 'items'>>(session: Any, id: nu
     const sets = [...correction.sets, ...before.slice(correction.replaces)];
     // One the Session never got to stays that way if nothing is filled in
     const skipped = sets.length === 0 && (item.skipped || before.length > 0);
-    return { ...item, skipped, result: { sets, weight: correction.weight } };
+    // What is known of the Sets done since then stays too
+    const known = before.length > correction.replaces ? item.result : {};
+    return { ...item, skipped, result: { ...known, sets, weight: correction.weight } };
   });
   return { ...session, items };
 }
@@ -291,7 +324,12 @@ export function resume(session: SessionInProgress, now: number): SessionInProgre
  * after that, so a timer that would have run out since has not. Resuming works by any later clock,
  * even one that is behind, because only the time between two moments of the same clock ever counts.
  */
-export const interrupted = ({ savedAt, ...session }: StoredSession): SessionInProgress => pause(session, savedAt);
+export const asInterrupted = ({ savedAt, activeAt: _, ...session }: StoredSession): SessionInProgress =>
+  pause(session, savedAt);
+
+/** Ends a Session the app was closed on, once it is too late to carry on with it. */
+export const endCutOff = ({ savedAt, activeAt = savedAt, ...session }: StoredSession): Change =>
+  endAbandoned(session, activeAt);
 
 /** Null if the part has no timer, or it isn't running. */
 export function partEndsAt({ part, partStartedAt, pausedAt }: SessionInProgress) {
@@ -333,9 +371,9 @@ function doing({ target }: SessionExercise, index: number, set: number): Part {
   return { kind: 'exercise', item: index, set, seconds: target.type === 'time' ? target.amount : null };
 }
 
-function endPart(session: SessionInProgress, at: number): Change {
+function endPart(session: SessionInProgress, at: number, isGpsOn: boolean): Change {
   const { part } = session;
-  const items = part.kind === 'exercise' ? withSetDone(session, at) : session.items;
+  const items = part.kind === 'exercise' ? withSetDone(session, at, isGpsOn) : session.items;
   const next = partAfter(session, part);
   const change = moveOn(session, items, next, at);
   if (!next) return change;
@@ -371,25 +409,36 @@ function finished({ day, startedAt, pausedAt, pausedFor }: SessionInProgress, it
 }
 
 /** Records the Set going on now, which ends at this moment. */
-function withSetDone(session: SessionInProgress, at: number): SessionItem[] {
-  const { items, part, hadPoorSignal } = session;
+function withSetDone(session: SessionInProgress, at: number, isGpsOn: boolean): SessionItem[] {
+  const { items, part, covered, hadPoorSignal } = session;
   return items.map((item, index) => {
     if (part.kind !== 'exercise' || index !== part.item || item.kind === 'rest') return item;
     const { result } = item;
-    const sets = [...result.sets, setDone(item, session, at)];
+    const sets = [...result.sets, setDone(item, session, at, isGpsOn)];
+    const mayBeOff = item.gps && (hadPoorSignal || (isGpsOn && covered === 0));
     return {
       ...item,
       skipped: false,
-      result: { ...result, sets, ...(item.gps && hadPoorSignal && { mayBeOff: true as const }) },
+      result: { ...result, sets, ...(mayBeOff && { mayBeOff: true as const }) },
     };
   });
 }
 
-/** What was measured. Without a measurement, assumes the Target was reached. */
-function setDone({ target, gps }: SessionExercise, session: SessionInProgress, at: number): Result['sets'][number] {
+/** Records how far the run going on now got. Its Set is only done if it had reached its Target already. */
+function withRunStopped(session: SessionInProgress, now: number): SessionItem[] {
+  const { part, pausedAt } = session;
+  return withSetDone(session, pausedAt ?? now, true).map((item, index) => {
+    if (part.kind !== 'exercise' || index !== part.item || item.kind === 'rest') return item;
+    const isAtTarget = item.target.type === 'distance' && part.seconds !== null;
+    return isAtTarget ? item : { ...item, result: { ...item.result, brokenOff: true as const } };
+  });
+}
+
+/** What was measured. With nothing to measure it, assumes the Target was reached. */
+function setDone({ target, gps }: SessionExercise, session: SessionInProgress, at: number, isGpsOn: boolean): Amounts {
   const { covered, partStartedAt } = session;
   if (!gps) return { [target.type]: target.amount };
   const time = (at - partStartedAt) / 1000;
-  const distance = covered || (target.type === 'distance' ? target.amount : 0);
+  const distance = covered || (target.type === 'distance' && !isGpsOn ? target.amount : 0);
   return { ...(distance > 0 && { distance }), ...(time > 0 && { time }) };
 }

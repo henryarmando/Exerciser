@@ -5,21 +5,20 @@ import { StyleSheet, View } from 'react-native';
 import { totalMeasures } from '../amounts/amounts';
 import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
-import { trackingLabels, type TrackingType } from '../exercises/exercise';
+import { missingAmounts, trackingLabels, type TrackingType } from '../exercises/exercise';
 import { useExercises } from '../exercises/useExercises';
-import { GOAL_PERIODS, goalsOf, type GoalPeriod } from '../goals/goal';
+import { GOAL_PERIODS, goalsOf, isSameGoal, type GoalPeriod } from '../goals/goal';
 import { goalNames } from '../goals/useGoalInWords';
 import { useGoals } from '../goals/useGoals';
 import { Button } from '../look/Button';
-import { AmountFields, Choice, Choices, FormScreen, Label, Missing } from '../look/Form';
+import { AmountFields, FormScreen, Missing, OneOf } from '../look/Form';
 import { categoryTints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import { periodOf } from '../periods/period';
 import { useToday } from '../phone/PhoneContext';
 import { dayOf } from '../plan/day';
 import { useSettings } from '../settings/useSettings';
-
-const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
+import { capitalised } from '../text';
 
 /** Sets a Goal for an Exercise, or changes or deletes one. */
 export function GoalFormScreen({ route, navigation }: NativeStackScreenProps<Screens, 'GoalForm'>) {
@@ -34,9 +33,8 @@ export function GoalFormScreen({ route, navigation }: NativeStackScreenProps<Scr
 
   /** The amount of the Goal there is now, if there is one. */
   const amountNow = (every: GoalPeriod, type: TrackingType) =>
-    goalsOf(goals, periodOf(every, today, weekStart)).find(
-      (goal) => goal.exerciseId === exerciseId && goal.type === type,
-    )?.amount ?? null;
+    goalsOf(goals, periodOf(every, today, weekStart)).find((goal) => isSameGoal(goal, { exerciseId, every, type }))
+      ?.amount ?? null;
 
   const [type, setType] = useState(edited?.type ?? exercise.trackingTypes[0]);
   const [every, setEvery] = useState<GoalPeriod>(
@@ -83,35 +81,21 @@ export function GoalFormScreen({ route, navigation }: NativeStackScreenProps<Scr
     >
       {!edited && (
         <>
-          <Label>For every</Label>
-          <Choices>
-            {GOAL_PERIODS.map((each) => (
-              <Choice
-                key={each}
-                role="radio"
-                label={each.charAt(0).toUpperCase() + each.slice(1)}
-                tint={categoryTints[exercise.category]}
-                isChosen={each === every}
-                onPress={() => setEvery(each)}
-              />
-            ))}
-          </Choices>
+          <OneOf
+            label="For every"
+            tint={categoryTints[exercise.category]}
+            options={GOAL_PERIODS.map((value) => ({ value, name: capitalised(value) }))}
+            chosen={every}
+            onChoose={setEvery}
+          />
           {exercise.trackingTypes.length > 1 && (
-            <>
-              <Label>Measure it by</Label>
-              <Choices>
-                {exercise.trackingTypes.map((each) => (
-                  <Choice
-                    key={each}
-                    role="radio"
-                    label={trackingLabels[each]}
-                    tint={categoryTints[exercise.category]}
-                    isChosen={each === type}
-                    onPress={() => chooseType(each)}
-                  />
-                ))}
-              </Choices>
-            </>
+            <OneOf
+              label="Measure it by"
+              tint={categoryTints[exercise.category]}
+              options={exercise.trackingTypes.map((value) => ({ value, name: trackingLabels[value] }))}
+              chosen={type}
+              onChoose={chooseType}
+            />
           )}
         </>
       )}

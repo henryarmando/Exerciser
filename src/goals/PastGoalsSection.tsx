@@ -9,11 +9,12 @@ import { Words } from '../look/Words';
 import { periodInWords } from '../periods/words';
 import { useToday } from '../phone/PhoneContext';
 import { dayOf, type Day } from '../plan/day';
+import { sessionsOf } from '../reports/totals';
 import { useHistory } from '../reports/useHistory';
 import { useSettings } from '../settings/useSettings';
 import { goalKeysOf, pastPeriodsOf, type GoalKey } from './goal';
 import { metOrNot } from './GoalRow';
-import { amountsOf, progressOf, type GoalProgress } from './progress';
+import { goalProgressIn, type GoalProgress } from './progress';
 import { goalNames, useGoalInWords } from './useGoalInWords';
 import { useGoals } from './useGoals';
 
@@ -26,16 +27,14 @@ export function PastGoalsSection({ exerciseId }: { exerciseId: number }) {
   const { weekStart } = useSettings().settings;
   const today = dayOf(useToday());
   const history = useHistory(today);
-  const past = useMemo(
-    () =>
-      goalKeysOf(goals, exerciseId).flatMap((key) => {
-        const amounts = amountsOf(history, key);
-        const periods = pastPeriodsOf(goals, key, today, weekStart);
-        if (periods.length === 0) return [];
-        return [{ key, periods: periods.map(({ goal, period }) => progressOf(goal, period, amounts)) }];
-      }),
-    [goals, exerciseId, history, today, weekStart],
-  );
+  const past = useMemo(() => {
+    const sessions = sessionsOf(history, exerciseId);
+    return goalKeysOf(goals, exerciseId).flatMap((key) => {
+      const periods = pastPeriodsOf(goals, key, today, weekStart);
+      if (periods.length === 0) return [];
+      return [{ key, periods: periods.map(({ goal, period }) => goalProgressIn(period, goal, sessions)) }];
+    });
+  }, [goals, exerciseId, history, today, weekStart]);
   if (past.length === 0) return null;
   return (
     <Section title="Past goals">

@@ -6,6 +6,7 @@ import { Words } from '../look/Words';
 import { PERIOD_KINDS, type PeriodKind } from '../periods/period';
 import { howLongAgo, periodInWords } from '../periods/words';
 import type { Day } from '../plan/day';
+import { capitalised } from '../text';
 import type { usePeriod } from './usePeriod';
 
 interface PeriodPickerProps {
@@ -40,7 +41,7 @@ export function PeriodPicker({ shown, today, oldest, kinds = PERIOD_KINDS }: Per
                 color={isChosen ? colors.ground : colors.text}
                 maxFontSizeMultiplier={1.2}
               >
-                {kind.charAt(0).toUpperCase() + kind.slice(1)}
+                {capitalised(kind)}
               </Words>
             </Pressable>
           );

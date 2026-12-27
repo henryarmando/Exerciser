@@ -52,6 +52,9 @@ export const dateInWords = (day: Day) => `${dateOf(day)} ${MONTHS[Number(day.sli
 /** "Thursday 24 December" */
 export const dayInWords = (day: Day) => `${WEEKDAYS[weekdayOf(day)]} ${dateInWords(day)}`;
 
+/** "Thursday 24 December 2026" */
+export const dayAndYearInWords = (day: Day) => `${dayInWords(day)} ${day.slice(0, 4)}`;
+
 /** By the calendar and not by 24 hours, because days are longer or shorter when clocks change. */
 export function dayBefore(day: Day): Day {
   const [year, month, date] = day.split('-').map(Number);

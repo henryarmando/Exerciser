@@ -111,7 +111,7 @@ export function startRepeating(
   return followed(plan, after, day);
 }
 
-export interface RepeatingChanges {
+interface RepeatingChanges {
   planned: PlannedExercise;
   every: Every;
   until: Day | null;

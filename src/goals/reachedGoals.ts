@@ -3,8 +3,9 @@ import type { SavedData } from '../data/savedData';
 import { isIn, periodOf } from '../periods/period';
 import type { Phone } from '../phone/Phone';
 import { dayBefore, dayOf, type Day } from '../plan/day';
+import { sessionsOf } from '../reports/totals';
 import { GOAL_PERIODS, goalsOf } from './goal';
-import { amountsOf, progressOf, type GoalProgress } from './progress';
+import { goalProgressIn, type GoalProgress } from './progress';
 
 export type ReachedGoals = ReturnType<typeof watchForReachedGoals>;
 
@@ -28,7 +29,7 @@ export function watchForReachedGoals(saved: SavedDataStore, clock: Phone['clock'
       ({ goal, period, isReached }) =>
         isReached &&
         !(goal.celebratedOn && isIn(period, goal.celebratedOn)) &&
-        !progressOf(goal, period, amountsOf(Object.values(old.sessions), goal)).isReached,
+        !goalProgressIn(period, goal, sessionsOf(Object.values(old.sessions), goal.exerciseId)).isReached,
     );
     if (newly.length === 0) return;
     reached = [...reached, ...newly];
@@ -68,7 +69,7 @@ function recentGoals({ goals, sessions, settings }: SavedData, today: Day): Goal
     const yesterdays = periodOf(kind, dayBefore(today), settings.weekStart);
     return current.first === yesterdays.first ? [current] : [yesterdays, current];
   }).flatMap((period) =>
-    goalsOf(goals, period).map((goal) => progressOf(goal, period, amountsOf(Object.values(sessions), goal))),
+    goalsOf(goals, period).map((goal) => goalProgressIn(period, goal, sessionsOf(Object.values(sessions), goal.exerciseId))),
   );
 }
 

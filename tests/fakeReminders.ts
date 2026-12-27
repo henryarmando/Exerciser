@@ -10,7 +10,6 @@ export function fakeReminders(now: () => number, isAllowed: () => boolean) {
   let held: Held[] = [];
   let onShow: Reminder[] = [];
   const arrived: string[] = [];
-  let timesReplaced = 0;
 
   const local = (time: number) => {
     const date = new Date(time);
@@ -37,7 +36,6 @@ export function fakeReminders(now: () => number, isAllowed: () => boolean) {
 
   return {
     replaceAll(reminders: Reminder[]) {
-      timesReplaced++;
       onShow = onShow.filter(({ id }) => reminders.some((reminder) => reminder.id === id));
       held = reminders.map((reminder) => {
         const known = held.find(({ id }) => id === reminder.id);
@@ -51,6 +49,5 @@ export function fakeReminders(now: () => number, isAllowed: () => boolean) {
     clearOnShow: () => void (onShow = []),
     onShow: () => onShow.filter(isToday).map(({ title }) => title),
     arrived,
-    timesReplaced: () => timesReplaced,
   };
 }

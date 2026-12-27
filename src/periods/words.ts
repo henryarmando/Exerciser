@@ -16,6 +16,9 @@ export function periodInWords({ kind, first, last }: Period, today: Day): string
   return `${monthOf(first) === monthOf(last) ? dateOf(first) : dateInWords(first)} to ${end}`;
 }
 
+/** A single day, seen from today: "Thursday 24 December", or with its year if it isn't this one. */
+export const dayInWordsFrom = (today: Day, day: Day) => periodInWords({ kind: 'day', first: day, last: day }, today);
+
 /** "This week", "Last month", "3 years ago", "Yesterday" */
 export function howLongAgo(period: Period, today: Day): string {
   const { kind } = period;

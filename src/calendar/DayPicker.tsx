@@ -4,8 +4,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { tints, ink, useColors } from '../look/theme';
 import { Turn } from '../look/Turn';
 import { Words } from '../look/Words';
-import { dateOf, dayInWords, monthAfter, monthInWords, monthOf, WEEKDAYS, weeksOf, type Day } from '../plan/day';
+import { dateOf, dayInWords, monthAfter, monthInWords, monthOf, weeksOf, type Day } from '../plan/day';
 import { useSettings } from '../settings/useSettings';
+import { Weekdays } from './Weekdays';
 
 interface DayPickerProps {
   chosen: Day | null;
@@ -34,14 +35,7 @@ export function DayPicker({ chosen, first, onChoose }: DayPickerProps) {
         </Words>
         <Turn icon="next" label="Later month" onPress={() => setMonth(monthAfter(month, 1))} />
       </View>
-      {/* Each day says its weekday, so a screen reader needn't meet these */}
-      <View style={styles.week} aria-hidden importantForAccessibility="no-hide-descendants">
-        {[0, 1, 2, 3, 4, 5, 6].map((column) => (
-          <Words key={column} size={14} weight="semiBold" color={colors.quietText} maxFontSizeMultiplier={1.2} style={styles.weekday}>
-            {WEEKDAYS[(weekStart + column) % 7].slice(0, 3)}
-          </Words>
-        ))}
-      </View>
+      <Weekdays weekStart={weekStart} isSilent />
       {weeksOf(month, weekStart).map((week, index) => (
         <View key={index} style={styles.week}>
           {week.map((day, column) => {
@@ -84,7 +78,6 @@ const styles = StyleSheet.create({
   months: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 12, marginBottom: 4 },
   month: { flex: 1, textAlign: 'center' },
   week: { flexDirection: 'row' },
-  weekday: { flex: 1, textAlign: 'center', paddingVertical: 6 },
   day: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   number: { minWidth: 40, minHeight: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.6, textDecorationLine: 'line-through' },

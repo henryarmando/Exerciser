@@ -1,5 +1,5 @@
 import { dayOf, type Day } from '../plan/day';
-import type { TimeOfDay } from '../plan/timeOfDay';
+import { timeOf, type TimeOfDay } from '../plan/timeOfDay';
 import { isWhole } from './checkData';
 import { parse, upgraded, type SavedData } from './savedData';
 
@@ -33,7 +33,7 @@ export type ReadBackup =
 export function backupOf(data: object, now: Date): FileToSave {
   const day = dayOf(now);
   const saved = JSON.stringify(data);
-  const about = `${FORMAT},"madeOn":"${day}","madeAt":"${now.toTimeString().slice(0, 5)}","checksum":${checksumOf(saved)}`;
+  const about = `${FORMAT},"madeOn":"${day}","madeAt":"${timeOf(now)}","checksum":${checksumOf(saved)}`;
   return { name: `Exerciser backup ${day}.json`, text: `${START}${about},"data":${saved}}` };
 }
 

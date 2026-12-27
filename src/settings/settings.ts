@@ -21,11 +21,15 @@ export interface ReminderSettings {
   eveningTime: TimeOfDay;
 }
 
+export const DISTANCE_UNITS = ['miles', 'kilometres'] as const;
+export const WEIGHT_UNITS = ['pounds', 'kilograms'] as const;
+
 /** What amounts are shown and typed in. What is stored never depends on it. */
 export interface Units {
-  distance: 'miles' | 'kilometres';
-  weight: 'pounds' | 'kilograms';
+  distance: (typeof DISTANCE_UNITS)[number];
+  weight: (typeof WEIGHT_UNITS)[number];
 }
 
 /** The first day of the week, numbered as in `Date.getDay()`: Sunday is 0. */
-export type WeekStart = 0 | 1 | 6;
+export const WEEK_STARTS = [0, 1, 6] as const;
+export type WeekStart = (typeof WEEK_STARTS)[number];

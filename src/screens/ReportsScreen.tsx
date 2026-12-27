@@ -12,7 +12,7 @@ import { TabScreen } from '../look/TabScreen';
 import { categoryTints, tints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import type { Period } from '../periods/period';
-import { howLongAgo, periodInWords } from '../periods/words';
+import { dayInWordsFrom, howLongAgo } from '../periods/words';
 import { useToday } from '../phone/PhoneContext';
 import { dayOf, type Day } from '../plan/day';
 import { PeriodColumns } from '../reports/PeriodColumns';
@@ -22,6 +22,7 @@ import { useHistory } from '../reports/useHistory';
 import { usePeriod } from '../reports/usePeriod';
 import { hasResults, isFinished, type Session } from '../session/session';
 import { countExercises } from '../session/words';
+import { streakInWords } from '../streak/streak';
 import { useStreak } from '../streak/useStreak';
 import { ExerciseTotalsList } from './ExerciseTotalsList';
 
@@ -94,9 +95,7 @@ function Numbers({ sessions, period, today }: PartProps) {
         <Figure
           value={streak === 0 ? 'None' : String(streak)}
           name={isNow ? 'day streak' : 'day streak at the end'}
-          spoken={`${isNow ? 'Streak' : 'Streak at the end'}: ${
-            streak === 0 ? 'none' : `${streak} ${streak === 1 ? 'workout day' : 'workout days'}`
-          }`}
+          spoken={`${isNow ? 'Streak' : 'Streak at the end'}: ${streak === 0 ? 'none' : streakInWords(streak)}`}
         />
         <Figure
           value={String(done)}
@@ -182,7 +181,7 @@ function NothingDone({ period, today }: { period: Period; today: Day }) {
       <Words size={17} color={colors.quietText} style={styles.centered}>
         {isNow
           ? 'Once you do a set, your time, categories and totals appear here. Until then, you can look back.'
-          : 'Rest is part of it too. Look at another time to see your totals.'}
+          : 'Rest days are part of it too. Look at another time to see your totals.'}
       </Words>
     </View>
   );
@@ -199,7 +198,7 @@ function EndedEarly({ sessions, today }: { sessions: Session[]; today: Day }) {
   return (
     <Section title="Ended early">
       {(isWhole ? ended : ended.slice(0, LATEST)).map(({ day, endedEarly, items }) => {
-        const name = periodInWords({ kind: 'day', first: day, last: day }, today);
+        const name = dayInWordsFrom(today, day);
         const reason = endedEarly!.reason ?? 'No reason given';
         const done = `${items.filter(isFinished).length} of ${countExercises(items)} finished`;
         return (

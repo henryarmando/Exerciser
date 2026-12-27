@@ -65,7 +65,7 @@ export function samePointBefore({ kind }: Period, day: Day): Day {
 
 export const isIn = ({ first, last }: Pick<Period, 'first' | 'last'>, day: Day) => first <= day && day <= last;
 
-export function daysOf({ first, last }: Pick<Period, 'first' | 'last'>): Day[] {
+function daysOf({ first, last }: Pick<Period, 'first' | 'last'>): Day[] {
   const [year, month, date] = numbersOf(first);
   return Array.from({ length: daysBetween(first, last) + 1 }, (_, index) => dayAt(year, month, date + index));
 }

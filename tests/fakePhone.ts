@@ -42,8 +42,6 @@ export interface FakePhone extends Phone {
   reminded: string[];
   /** The titles of the reminders on show now. */
   remindersOnShow(): string[];
-  /** How often the app handed over its reminders. */
-  timesRemindersReplaced(): number;
   /** The user taps a reminder while the app is open. */
   openReminder(): void;
   /** Turned off, and on again at this time. Close the app first. Whatever was on show is gone. */
@@ -229,7 +227,6 @@ export function fakePhone({
     },
     reminded: reminders.arrived,
     remindersOnShow: reminders.onShow,
-    timesRemindersReplaced: reminders.timesReplaced,
     openReminder: () => reminderTaps.call(),
     restart(localTime) {
       wakes.clear();

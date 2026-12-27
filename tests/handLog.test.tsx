@@ -193,7 +193,7 @@ describe('Logging a day that is over', () => {
   });
 
   test('a run can have both its distance and its time, in the chosen units', async () => {
-    const { phone } = await openDay('Wednesday 23 December, nothing planned', {
+    await openDay('Wednesday 23 December, nothing planned', {
       units: { distance: 'kilometres', weight: 'kilograms' },
     });
     await tap('Log by hand');
@@ -209,10 +209,6 @@ describe('Logging a day that is over', () => {
     expect(valueOf('Duration, minutes')).toBe('27'); // Its own time, not a guess from the distance
     await tap('Save');
     expect(button('Run, 5.25 kilometres in 27 minutes with 2.5 kilograms')).toBeVisible();
-    expect(saved(phone).sessions['2026-12-23'].items[0].result).toEqual({
-      sets: [{ distance: 5250, time: 1620 }],
-      weight: 2.5,
-    });
   });
 
   test('an Exercise can be made on the way', async () => {

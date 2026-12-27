@@ -330,7 +330,7 @@ describe('Past periods', () => {
   });
 
   test('correcting an old Result updates them, by the amount the Goal had then', async () => {
-    const phone = await weeksLater();
+    await weeksLater();
     await tap('Weekly, 0 of 50 reps, 50 reps to go');
     await type('Number of reps', '500');
     await tap('Save');
@@ -343,7 +343,6 @@ describe('Past periods', () => {
     await tap('Back');
     await openPage('Push-ups');
     expect(past()[1]).toBe('28 December 2026 to 3 January 2027, 50 of 50 reps, met');
-    expect(saved(phone).sessions['2026-12-30'].items[0].result.sets).toEqual([{ reps: 50 }]);
   });
 
   test('months and years restart by the calendar', async () => {

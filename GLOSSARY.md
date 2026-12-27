@@ -55,7 +55,7 @@ The record of what the user actually did when carrying out a **Workout**.
 _Avoid_: Workout (for the performed record), log
 
 **Result**:
-What the user actually achieved for a **Workout Item** in a **Session**, which may differ from its **Target**. An **Exercise** is finished once every **Set** of its **Target** was done, however much was achieved in each.
+What the user actually achieved for a **Workout Item** in a **Session**, which may differ from its **Target**. An **Exercise** is finished once every **Set** of its **Target** was done, however much was achieved in each. A **GPS run** broken off before its **Target**, by skipping the rest of it or because the **Session** ended, keeps what was measured but isn't finished. One the user completes themselves is.
 _Avoid_: Actual, score
 
 **Held**:
@@ -63,7 +63,7 @@ The state of a **Session** after a **GPS run**, until the user says they are bac
 _Avoid_: Paused, waiting
 
 **Skipped**:
-The state of a **Workout Item** the user passed over during a **Session** without doing any of it. It adds nothing to totals. An **Exercise** left partway keeps the **Sets** done and is not Skipped.
+The state of a **Workout Item** the user passed over during a **Session** without doing any of it. It adds nothing to totals. An **Exercise** left partway keeps the **Sets** done, and what GPS measured of a run, and is not Skipped.
 _Avoid_: Missed
 
 **Hand-Logged Session**:
@@ -71,7 +71,7 @@ A **Session** the user entered afterwards instead of carrying it out with the ap
 _Avoid_: Manual workout
 
 **Ended Early**:
-A **Session** that stopped before its last **Workout Item**, because the user chose to or because the app closed and the user didn't carry on that day. It still counts as a **Workout Day** if at least one **Exercise** was finished.
+A **Session** that stopped before its last **Workout Item**, because the user chose to, because the app closed and the user didn't carry on that day, or because its day was over and nothing had happened in it for an hour. It still counts as a **Workout Day** if at least one **Exercise** was finished.
 _Avoid_: Failed, cancelled, incomplete
 
 **Missed**:
@@ -112,7 +112,7 @@ The change in an **Exercise**'s total so far this period against the same point 
 _Avoid_: Progress, trend
 
 **Personal Best**:
-The user's best single **Result** for an **Exercise**: most reps in one **Set**, longest time or distance, heaviest weight, or fastest mile or kilometre, which is the average over a whole **Set** of at least that distance.
+The user's best single **Result** for an **Exercise**: most reps in one **Set**, longest time or distance, heaviest weight, or fastest mile or kilometre, which is the average over a whole **Set** of at least that distance. A distance measured with a poor GPS signal counts only once the user corrected or confirmed it.
 _Avoid_: Record, PR
 
 ### Keeping data

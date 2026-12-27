@@ -1,6 +1,8 @@
 /** A time on the phone's clock, as 'HH:MM' from 00:00 to 23:59. */
 export type TimeOfDay = string;
 
+export const timeOf = (date: Date): TimeOfDay => date.toTimeString().slice(0, 5);
+
 /** How it is typed: 7, 05, pm */
 export interface TimeEntry {
   hour: string;

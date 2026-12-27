@@ -10,7 +10,7 @@ import { Words } from '../look/Words';
 import { useAppearance } from '../phone/PhoneContext';
 import type { Day } from '../plan/day';
 import { secondsLeft, type SessionInProgress } from '../session/session';
-import { useWaitingSession } from '../session/SessionContext';
+import { useInterruptedSession } from '../session/SessionContext';
 import { nameOf, progressOf } from '../session/words';
 
 interface ResumeScreenProps {
@@ -21,7 +21,7 @@ interface ResumeScreenProps {
 
 /** Takes the place of the whole app until the user says what to do with the Session it was closed on. */
 export function ResumeScreen({ session, onDecide }: ResumeScreenProps) {
-  const { carryOn, endWaiting } = useWaitingSession();
+  const { carryOn, endInterrupted } = useInterruptedSession();
   const { timer } = useColors();
   const { darkMode } = useAppearance();
   const { top, bottom } = useSafeAreaInsets();
@@ -34,7 +34,7 @@ export function ResumeScreen({ session, onDecide }: ResumeScreenProps) {
 
   function end() {
     onDecide(session.day);
-    endWaiting();
+    endInterrupted();
   }
 
   return (

@@ -5,7 +5,7 @@ import type { SavedFile } from '../src/phone/Phone';
 import { fakePhone, type FakePhone } from './fakePhone';
 import { choose, openApp, openTab, pressBack, tap, type } from './openApp';
 import { add, workout } from './planning';
-import { exercise, isDoing, passTime, planned, PLANK, PUSH_UPS, rest, saved, shows, start } from './sessions';
+import { exercise, isDoing, passTime, planned, PLANK, PUSH_UPS, rest, RUN, saved, shows, start } from './sessions';
 
 const NAME = 'Exerciser backup 2026-12-24.json';
 const UNCHANGED = 'Nothing in the app has been changed.';
@@ -405,8 +405,12 @@ describe("A file that can't be restored is explained, and changes nothing", () =
 
   /** Data with the right version and checksum, but that the app would crash on or go wrong with. */
   const session = (changes: object) => ({
-    '2026-12-22': { day: '2026-12-22', startedAt: 1, duration: 60, endedEarly: null, items: [], ...changes },
+    '2026-12-22': { day: '2026-12-22', startedAt: 1, duration: 60, endedEarly: null, handLogged: false, items: [], ...changes },
   });
+  const withRun = (marks: object) =>
+    session({
+      items: [{ ...RUN, name: 'Run', category: 'Cardio', skipped: false, result: { sets: [{ distance: 800 }], weight: null, ...marks } }],
+    });
   const planOf = (item: object) => ({ workouts: { '2026-12-24': { time: null, items: [item] } } });
   test.each<[string, object]>([
     ['no exercises', { exercises: undefined }],
@@ -421,6 +425,8 @@ describe("A file that can't be restored is explained, and changes nothing", () =
     ['ids that would be given out again', { nextItemId: 2 }],
     ['a session on another day than its own', { sessions: session({ day: '2026-12-21' }) }],
     ['a session without items', { sessions: session({ items: null }) }],
+    ['a poor signal that is neither there nor not', { sessions: withRun({ mayBeOff: 'yes' }) }],
+    ['a run half broken off', { sessions: withRun({ brokenOff: 0 }) }],
     ['no rule for the streak', { settings: { ...data().settings, streakRules: [] } }],
     ['units nobody knows', { settings: { ...data().settings, units: { distance: 'leagues', weight: 'pounds' } } }],
     ['a workout going on nowhere', {
@@ -440,6 +446,16 @@ describe("A file that can't be restored is explained, and changes nothing", () =
     await pick(phone, backupWith({ ...data(), ...changes }));
     shows(DAMAGED);
     expect(phone.storage.read()).toBe(before);
+  });
+
+  test('but the same data with a run that is marked as it should be is fine', async () => {
+    await restoreOnNewPhone(backupWith({ ...data(), sessions: withRun({ mayBeOff: true, brokenOff: true }) }));
+    await tap('Go to today');
+    await openTab('Calendar');
+    await tap('Tuesday 22 December, no exercise finished');
+    expect(
+      screen.getByRole('button', { name: 'Run, 0.5 miles, not finished. GPS was weak. Check the distance' }),
+    ).toBeVisible();
   });
 
   test('another file can be chosen after it, and choosing none changes nothing', async () => {

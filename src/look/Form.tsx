@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { acceptedText, allowsDecimals, type Measure } from '../amounts/amounts';
 import { useAmounts } from '../amounts/useAmounts';
 import { Button } from './Button';
-import { TabScreen } from './TabScreen';
+import { OverTabsScreen } from './TabScreen';
 import { fonts, ink, useColors } from './theme';
 import { Words } from './Words';
 
@@ -23,19 +22,16 @@ interface FormScreenProps {
 /** A screen that opens over the tabs to fill something in. */
 export function FormScreen({ title, subtitle, onCancel, footer, children }: FormScreenProps) {
   const colors = useColors();
-  const { bottom } = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: colors.ground }]}>
-      <View style={[styles.fill, { paddingBottom: bottom + 14 }]}>
-        <TabScreen
-          title={title}
-          subtitle={subtitle}
-          action={onCancel && <Button label="Cancel" kind="header" onPress={onCancel} />}
-          footer={footer}
-        >
-          {children}
-        </TabScreen>
-      </View>
+      <OverTabsScreen
+        title={title}
+        subtitle={subtitle}
+        action={onCancel && <Button label="Cancel" kind="header" onPress={onCancel} />}
+        footer={footer}
+      >
+        {children}
+      </OverTabsScreen>
     </KeyboardAvoidingView>
   );
 }
@@ -93,6 +89,36 @@ export function AmountFields({ measure, texts, onChange, isOptional, prefix }: A
         </View>
       ))}
     </View>
+  );
+}
+
+interface OneOfProps<Value> {
+  /** Left out where what is above it says enough. */
+  label?: string;
+  tint: string;
+  options: { value: Value; name: string }[];
+  chosen: Value;
+  onChoose(value: NoInfer<Value>): void;
+}
+
+/** A choice of exactly one of a few. */
+export function OneOf<Value extends string | number | boolean | null>({ label, tint, options, chosen, onChoose }: OneOfProps<Value>) {
+  return (
+    <>
+      {label && <Label>{label}</Label>}
+      <Choices>
+        {options.map(({ value, name }) => (
+          <Choice
+            key={String(value)}
+            role="radio"
+            label={name}
+            tint={tint}
+            isChosen={value === chosen}
+            onPress={() => onChoose(value)}
+          />
+        ))}
+      </Choices>
+    </>
   );
 }
 

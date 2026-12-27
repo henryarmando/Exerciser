@@ -33,13 +33,17 @@ export function startRunMeter(
 ) {
   const meter = new DistanceMeter();
   /** Null while there is no run to measure. */
-  let run: { startedAt: number; hadPoorSignal: boolean } | null = null;
+  let run: { startedAt: number; hadPoorSignal: boolean; movedAt: number } | null = null;
   let stopWatching: () => void;
   try {
     stopWatching = location.watch((reading) => {
       noteSignal(); // Before this reading ends a gap
-      meter.add({ ...reading, time: clock.fromPhone(reading.time) });
-      if (run) onReading();
+      const time = clock.fromPhone(reading.time);
+      const before = meter.metres;
+      meter.add({ ...reading, time });
+      if (!run) return;
+      if (meter.metres > before) run.movedAt = time.getTime();
+      onReading();
     });
   } catch {
     return null; // Access was taken away in the meantime
@@ -55,7 +59,7 @@ export function startRunMeter(
   return {
     /** Measures from this moment on, adding to what was measured before. */
     startRun(startedAt: number, { covered, hadPoorSignal }: Measured) {
-      run = { startedAt, hadPoorSignal };
+      run = { startedAt, hadPoorSignal, movedAt: startedAt };
       meter.startAt(startedAt, covered);
     },
     /** Goes back to only finding out where the user is, for the run that comes next. */
@@ -68,6 +72,8 @@ export function startRunMeter(
       noteSignal();
       return run && { covered: meter.metres, hadPoorSignal: run.hadPoorSignal };
     },
+    /** When distance was last covered in this run, or it started. Null while there is no run to measure. */
+    movedAt: () => run && run.movedAt,
     signal(): Signal {
       if (meter.hasSignal(clock.now())) return 'good';
       return meter.knowsStart() ? 'poor' : 'searching';

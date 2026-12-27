@@ -8,7 +8,7 @@ import { Words } from '../Words';
 
 const HEIGHT = 132;
 
-export interface Column {
+interface Column {
   /** In full: "Thursday 24 December" */
   name: string;
   /** What fits below the column, or nothing if its neighbours have no room for it. */

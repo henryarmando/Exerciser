@@ -1,6 +1,7 @@
-import type { TrackingType } from '../exercises/exercise';
+import type { Amounts, TrackingType } from '../exercises/exercise';
 import type { Target } from '../plan/workout';
 import type { Units } from '../settings/settings';
+import { plural } from '../text';
 
 /**
  * The only place that turns stored amounts into words and typed text into stored amounts.
@@ -33,9 +34,6 @@ const weights: Record<Units['weight'], Unit> = {
   pounds: { size: 0.45359237, one: 'pound', many: 'pounds', short: () => 'lb', field: 'Weight in pounds' },
   kilograms: { size: 1, one: 'kilogram', many: 'kilograms', short: () => 'kg', field: 'Weight in kilograms' },
 };
-
-const plural = (count: number | string, one: string, many = `${one}s`) =>
-  `${count} ${Number(count) === 1 ? one : many}`;
 
 /** "1240" becomes "1,240" */
 const withCommas = (digits: string) => digits.replace(/\B(?=(\d{3})+$)/g, ',');
@@ -190,13 +188,13 @@ export function amountsIn(units: Units) {
   const distanceSoFar = (metres: number) => `${(hundredthsOf(metres) / 100).toFixed(2)} ${distance.many}`;
 
   /** "10, 10, 8 reps", with everything that was measured of a run: "1.02 miles in 10 minutes 12 seconds" */
-  function setsInWords(type: TrackingType, sets: Partial<Record<TrackingType, number>>[], weight: number | null) {
+  function setsInWords(type: TrackingType, sets: Amounts[], weight: number | null) {
     const isRun = sets.some((set) => set.distance && set.time);
     const words = isRun || sets.some((set) => !set[type]) ? eachInWords(sets) : amountsInWords(type, sets.map((set) => set[type]!));
     return weight === null ? words : `${words} with ${weightInWords(weight)}`;
   }
 
-  const eachInWords = (sets: Partial<Record<TrackingType, number>>[]) =>
+  const eachInWords = (sets: Amounts[]) =>
     sets
       .map(({ reps, distance, time }) =>
         [

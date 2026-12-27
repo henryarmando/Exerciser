@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { categoryTints, ink, useColors } from '../look/theme';
 import { Words } from '../look/Words';
-import type { Session, SessionExercise } from '../session/session';
+import { setsFinished, type Session, type SessionExercise } from '../session/session';
 import { useResultInWords } from '../session/useResultInWords';
 
 interface DayResultsProps {
@@ -76,8 +76,8 @@ export function ResultRow({ item, hint, onPress }: ResultRowProps) {
 
 /** Finished, how many Sets of how many, or none at all. The words beside it say the same. */
 function symbolFor(item: SessionExercise) {
-  const done = item.result.sets.length;
-  if (done === 0) return '–';
+  if (item.result.sets.length === 0) return '–';
+  const done = setsFinished(item.result);
   return done < item.target.sets ? `${done}/${item.target.sets}` : '✓';
 }
 

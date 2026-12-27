@@ -1,6 +1,8 @@
 import { CATEGORIES, TRACKING_TYPES } from '../exercises/exercise';
 import { GOAL_PERIODS } from '../goals/goal';
 import { EVERY } from '../plan/repeat';
+import { DISTANCE_UNITS, WEEK_STARTS, WEIGHT_UNITS } from '../settings/settings';
+import { STREAK_RULES } from '../streak/streak';
 import type { SavedData } from './savedData';
 
 /**
@@ -21,14 +23,19 @@ const orNull = (check: Check): Check => (value) => value === null || check(value
 const isObject: Check = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const listOf = (check: Check): Check => (value) => Array.isArray(value) && value.every(check);
 const someOf = (check: Check): Check => (value) => value?.length > 0 && listOf(check)(value);
-const shape = (checks: Record<string, Check>): Check => {
-  const all = Object.entries(checks);
-  return (value) => isObject(value) && all.every(([key, check]) => Object.hasOwn(value, key) && check(value[key]));
+/** The `optional` ones needn't be there, but if they are, they must be right. */
+const shape = (checks: Record<string, Check>, optional: Record<string, Check> = {}): Check => {
+  const [all, others] = [Object.entries(checks), Object.entries(optional)];
+  return (value) =>
+    isObject(value) &&
+    all.every(([key, check]) => Object.hasOwn(value, key) && check(value[key])) &&
+    others.every(([key, check]) => !Object.hasOwn(value, key) || check(value[key]));
 };
 /** One of several shapes, told apart by `kind`. */
 const kinds = (checks: Record<string, Check>): Check => (value) =>
   isObject(value) && Object.hasOwn(checks, value.kind) && checks[value.kind](value);
 
+const isTrue: Check = (value) => value === true;
 const isNumber: Check = (value) => Number.isFinite(value);
 /** Far above anything that can be typed or done, and low enough that adding up stays exact. */
 const isAmount: Check = (value) => isNumber(value) && value > 0 && value <= 1e9;
@@ -93,7 +100,7 @@ const sessionItem = kinds({
     ...planned,
     name: is('string'),
     category: oneOf(CATEGORIES),
-    result: shape({ sets: listOf(setDone), weight: orNull(isAmount) }),
+    result: shape({ sets: listOf(setDone), weight: orNull(isAmount) }, { mayBeOff: isTrue, brokenOff: isTrue }),
     skipped: is('boolean'),
   }),
   rest: shape({ ...rest, skipped: is('boolean') }),
@@ -123,7 +130,7 @@ const sessionInProgress = shape({
   covered: isLength,
   hadPoorSignal: is('boolean'),
   savedAt: isMoment,
-});
+}, { activeAt: isMoment });
 
 const hasRightShape = shape({
   welcomeDismissed: is('boolean'),
@@ -135,11 +142,11 @@ const hasRightShape = shape({
   usualTimes: listOf(usualTime),
   nextItemId: isId,
   settings: shape({
-    units: shape({ distance: oneOf(['miles', 'kilometres']), weight: oneOf(['pounds', 'kilograms']) }),
-    weekStart: oneOf([0, 1, 6]),
+    units: shape({ distance: oneOf(DISTANCE_UNITS), weight: oneOf(WEIGHT_UNITS) }),
+    weekStart: oneOf(WEEK_STARTS),
     defaultRest: isAmount,
     automaticRests: is('boolean'),
-    streakRules: someOf(shape({ from: orNull(isDay), rule: oneOf(['every-day', 'every-other-day']) })),
+    streakRules: someOf(shape({ from: orNull(isDay), rule: oneOf(STREAK_RULES) })),
     reminders: shape({ workout: is('boolean'), evening: is('boolean'), eveningTime: isTime }),
   }),
   sessions: byDay(session),

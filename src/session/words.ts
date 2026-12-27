@@ -1,3 +1,4 @@
+import { plural } from '../text';
 import { isFinished, type Part, type SessionInProgress, type SessionItem } from './session';
 
 /** What the user is doing now: "Sit-ups", "Rest" or "Get ready". After a run it waits for them. */
@@ -24,10 +25,7 @@ export function progressOf({ items, part }: SessionInProgress) {
 const exercisesIn = (items: SessionItem[]) => items.filter(({ kind }) => kind === 'exercise').length;
 
 /** "5 exercises" */
-export function countExercises(items: SessionItem[]) {
-  const count = exercisesIn(items);
-  return `${count} ${count === 1 ? 'exercise' : 'exercises'}`;
-}
+export const countExercises = (items: SessionItem[]) => plural(exercisesIn(items), 'exercise');
 
 /** "Sit-ups" becomes "sit-ups", but "TRX rows" stays as it is. */
 export const midSentence = (name: string) =>

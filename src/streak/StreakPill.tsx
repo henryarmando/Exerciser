@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ink } from '../look/theme';
 import { Words } from '../look/Words';
+import { streakInWords } from './streak';
 
 /** The dark pill in Today's header. Without a Streak it is an invitation, never a zero. */
 export function StreakPill({ streak }: { streak: number }) {
@@ -11,7 +12,7 @@ export function StreakPill({ streak }: { streak: number }) {
       accessibilityLabel={
         streak === 0
           ? 'Ready for a new streak. Finish an exercise today to start one.'
-          : `Streak: ${streak} ${streak === 1 ? 'workout day' : 'workout days'}`
+          : `Streak: ${streakInWords(streak)}`
       }
       style={styles.pill}
     >

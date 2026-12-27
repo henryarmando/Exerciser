@@ -4,7 +4,7 @@ import { useAmounts } from '../amounts/useAmounts';
 import { Section } from '../look/Section';
 import { useColors } from '../look/theme';
 import { Words } from '../look/Words';
-import { periodInWords } from '../periods/words';
+import { dayInWordsFrom } from '../periods/words';
 import type { Day } from '../plan/day';
 import { personalBests, type Best } from '../reports/personalBests';
 import type { Session } from '../session/session';
@@ -49,7 +49,7 @@ interface RowProps {
 function Row({ name, best, inWords, today }: RowProps) {
   const colors = useColors();
   if (!best) return null;
-  const day = periodInWords({ kind: 'day', first: best.day, last: best.day }, today);
+  const day = dayInWordsFrom(today, best.day);
   return (
     <View accessible accessibilityLabel={`${name}, ${inWords(best.amount)}, ${day}`} style={styles.row}>
       <Words size={16} color={colors.quietText}>
