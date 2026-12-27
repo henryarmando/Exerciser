@@ -3,15 +3,12 @@ import type { Reminder } from '../phone/Phone';
 import { dayAfter, dayOf, type Day } from '../plan/day';
 import { timeInWords } from '../plan/timeOfDay';
 import { workoutOn } from '../plan/usePlan';
-import { hasResults } from '../session/session';
+import { hasResults, SEEMS_ABANDONED } from '../session/session';
 import { streakAtRiskOn } from '../streak/streak';
 import { streakHistoryOf } from '../streak/useStreak';
 
 /** Enough for a Workout that Repeats monthly to be remembered by someone who opens the app only for it. */
 const DAYS_AHEAD = 90;
-
-/** How long after a Session last got somewhere without finishing an Exercise it seems abandoned, in milliseconds. */
-const SEEMS_ABANDONED = 60 * 60 * 1000;
 
 /**
  * Every reminder from today on, if nothing changes and nothing more is done. That is exactly what is

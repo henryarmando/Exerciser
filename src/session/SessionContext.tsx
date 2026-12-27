@@ -19,8 +19,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => runner.close, [runner]);
   // Before anything is drawn, so that one from an earlier day isn't offered for a moment
   useLayoutEffect(() => {
-    runner.endWaitingFromEarlierDay();
-    return phone.clock.onTick(runner.endWaitingFromEarlierDay);
+    runner.endFromEarlierDay();
+    return phone.clock.onTick(runner.endFromEarlierDay);
   }, [runner, phone]);
   return <SessionContext.Provider value={runner}>{children}</SessionContext.Provider>;
 }

@@ -21,9 +21,13 @@ const orNull = (check: Check): Check => (value) => value === null || check(value
 const isObject: Check = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const listOf = (check: Check): Check => (value) => Array.isArray(value) && value.every(check);
 const someOf = (check: Check): Check => (value) => value?.length > 0 && listOf(check)(value);
-const shape = (checks: Record<string, Check>): Check => {
-  const all = Object.entries(checks);
-  return (value) => isObject(value) && all.every(([key, check]) => Object.hasOwn(value, key) && check(value[key]));
+/** The `optional` ones needn't be there, but if they are, they must be right. */
+const shape = (checks: Record<string, Check>, optional: Record<string, Check> = {}): Check => {
+  const [all, others] = [Object.entries(checks), Object.entries(optional)];
+  return (value) =>
+    isObject(value) &&
+    all.every(([key, check]) => Object.hasOwn(value, key) && check(value[key])) &&
+    others.every(([key, check]) => !Object.hasOwn(value, key) || check(value[key]));
 };
 /** One of several shapes, told apart by `kind`. */
 const kinds = (checks: Record<string, Check>): Check => (value) =>
@@ -123,7 +127,7 @@ const sessionInProgress = shape({
   covered: isLength,
   hadPoorSignal: is('boolean'),
   savedAt: isMoment,
-});
+}, { activeAt: isMoment });
 
 const hasRightShape = shape({
   welcomeDismissed: is('boolean'),

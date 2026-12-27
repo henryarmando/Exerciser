@@ -67,6 +67,8 @@ export interface SessionInProgress extends Omit<Session, 'duration' | 'endedEarl
 /** As it is stored. The app may be closed at any moment, and this is how far it is known to have got. */
 export interface StoredSession extends SessionInProgress {
   savedAt: number;
+  /** When something last happened in it. One stored by an earlier version doesn't say. */
+  activeAt?: number;
 }
 
 export type Part =
@@ -114,6 +116,8 @@ export interface Change {
 const STARTING_COUNTDOWN = 3;
 const FINAL_COUNTDOWN = 3;
 const MORE_REST = 15;
+/** With nothing happening for this long, a Session seems abandoned. In milliseconds. */
+export const SEEMS_ABANDONED = 60 * 60 * 1000;
 
 export const isInProgress = (session: SessionInProgress | Session): session is SessionInProgress =>
   'part' in session;
@@ -223,6 +227,10 @@ export function endEarly(session: SessionInProgress, reason: string | null, now:
   return { session: { ...finished(session, items, now), endedEarly: { reason } }, ended: null };
 }
 
+/** Ends one that nobody came back to, as Ended Early at the moment something last happened in it. */
+export const endAbandoned = (session: SessionInProgress, activeAt: number): Change =>
+  endEarly(pause(session, activeAt), null, activeAt);
+
 /**
  * The items that can still change places. What is going on now can't, nor can a Rest right after it.
  * So this starts with an Exercise, if there is one left.
@@ -291,7 +299,12 @@ export function resume(session: SessionInProgress, now: number): SessionInProgre
  * after that, so a timer that would have run out since has not. Resuming works by any later clock,
  * even one that is behind, because only the time between two moments of the same clock ever counts.
  */
-export const interrupted = ({ savedAt, ...session }: StoredSession): SessionInProgress => pause(session, savedAt);
+export const interrupted = ({ savedAt, activeAt: _, ...session }: StoredSession): SessionInProgress =>
+  pause(session, savedAt);
+
+/** Ends a Session the app was closed on, once it is too late to carry on with it. */
+export const endCutOff = ({ savedAt, activeAt = savedAt, ...session }: StoredSession): Change =>
+  endAbandoned(session, activeAt);
 
 /** Null if the part has no timer, or it isn't running. */
 export function partEndsAt({ part, partStartedAt, pausedAt }: SessionInProgress) {
