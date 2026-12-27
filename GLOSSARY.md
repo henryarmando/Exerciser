@@ -100,9 +100,9 @@ A total the user wants to reach for one **Exercise**, in one **Tracking Type**, 
 _Avoid_: Target
 
 **Growth**:
-The change in an **Exercise**'s total so far this period against the same point in the previous period.
+The change in an **Exercise**'s total so far this period against the same point in the previous period. Today counts once the **Exercise** was done today. A period that is over is compared whole.
 _Avoid_: Progress, trend
 
 **Personal Best**:
-The user's best single **Result** for an **Exercise**.
+The user's best single **Result** for an **Exercise**: most reps in one **Set**, longest time or distance, heaviest weight, or fastest mile or kilometre, which is the average over a whole **Set** of at least that distance.
 _Avoid_: Record, PR

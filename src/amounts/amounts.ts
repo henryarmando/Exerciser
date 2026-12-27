@@ -205,6 +205,8 @@ export function amountsIn(units: Units) {
   }
 
   return {
+    /** The unit of distance, such as a "mile", and how many metres it is. */
+    distanceUnit: { name: distance.one, metres: distance.size },
     amountInWords,
     totalInWords,
     weightInWords,

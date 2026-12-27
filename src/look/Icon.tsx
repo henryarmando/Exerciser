@@ -18,6 +18,10 @@ const drawings = {
   reports: <Path d="M5 19v-6M12 19V5M19 19v-9" />,
   previous: <Path d="M14.5 6l-6 6 6 6" />,
   next: <Path d="M9.5 6l6 6-6 6" />,
+  /** How something compares with before */
+  more: <Path d="M12 20V4M5.5 10.5L12 4l6.5 6.5" />,
+  same: <Path d="M5 9.5h14M5 14.5h14" />,
+  less: <Path d="M12 4v16M5.5 13.5L12 20l6.5-6.5" />,
   settings: (
     <>
       <Path d="M4 8h9M17 8h3M4 16h3M11 16h9" />

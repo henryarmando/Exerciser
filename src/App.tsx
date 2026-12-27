@@ -10,6 +10,7 @@ import { SavedDataProvider } from './data/SavedDataContext';
 import { TabBar } from './look/TabBar';
 import type { Phone } from './phone/Phone';
 import { PhoneProvider, useAppearance } from './phone/PhoneContext';
+import type { Period } from './periods/period';
 import type { Day } from './plan/day';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { ChooseExerciseScreen } from './screens/ChooseExerciseScreen';
@@ -18,6 +19,7 @@ import { DayScreen } from './screens/DayScreen';
 import { EndEarlyScreen } from './screens/EndEarlyScreen';
 import { ExerciseFormScreen } from './screens/ExerciseFormScreen';
 import { ExerciseItemScreen } from './screens/ExerciseItemScreen';
+import { ExerciseReportScreen } from './screens/ExerciseReportScreen';
 import { ExercisesScreen } from './screens/ExercisesScreen';
 import { HandLogItemScreen } from './screens/HandLogItemScreen';
 import { HandLogScreen } from './screens/HandLogScreen';
@@ -55,6 +57,8 @@ export type Screens = {
   Reorder: undefined;
   /** Corrects what was done, in a Session in progress or one that is over. */
   CorrectResult: { day: Day; itemId: number };
+  /** How one Exercise is going. It starts at this period, or else at this week. */
+  ExerciseReport: { exerciseId: number; period?: Period };
   EndEarly: undefined;
   RestLength: undefined;
   /** Logs or edits a Hand-Logged Session. `changed` is what a screen on top of it came back with. */
@@ -119,6 +123,7 @@ function AllScreens() {
       <Stack.Screen name="Session" component={SessionScreen} />
       <Stack.Screen name="Reorder" component={ReorderScreen} />
       <Stack.Screen name="CorrectResult" component={CorrectResultScreen} />
+      <Stack.Screen name="ExerciseReport" component={ExerciseReportScreen} />
       <Stack.Screen name="EndEarly" component={EndEarlyScreen} />
       <Stack.Screen name="RestLength" component={RestLengthScreen} />
       <Stack.Screen name="HandLog" component={HandLogScreen} />
