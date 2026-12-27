@@ -121,7 +121,11 @@ export function ExerciseFormScreen({ route, navigation }: NativeStackScreenProps
         ))}
       </View>
       {original && !isDeleting && (
-        <View style={styles.delete}>
+        <View style={styles.more}>
+          <Button
+            label="Goals and progress"
+            onPress={() => navigation.navigate('ExerciseReport', { exerciseId: original.id })}
+          />
           <Button label="Delete exercise" onPress={() => setIsDeleting(true)} />
         </View>
       )}
@@ -133,5 +137,5 @@ const styles = StyleSheet.create({
   description: { minHeight: 92, paddingVertical: 16, fontSize: 17, textAlignVertical: 'top' },
   trackingTypes: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   message: { textAlign: 'center' },
-  delete: { marginTop: 32 },
+  more: { marginTop: 32, gap: 12 },
 });

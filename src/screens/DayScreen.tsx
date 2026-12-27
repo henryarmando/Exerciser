@@ -8,6 +8,7 @@ import type { Screens } from '../App';
 import { DayMark } from '../calendar/DayMark';
 import { dayStateOf, dayStates } from '../calendar/dayState';
 import { useSavedData } from '../data/SavedDataContext';
+import { GoalsReached } from '../goals/GoalsReached';
 import { Button } from '../look/Button';
 import { EmptyState } from '../look/EmptyState';
 import { Section } from '../look/Section';
@@ -56,6 +57,7 @@ export function DayScreen({ route, navigation }: NativeStackScreenProps<Screens,
         action={<Button label="Back" kind="header" onPress={navigation.goBack} />}
         footer={footer()}
       >
+        <GoalsReached />
         {state === 'nothing' ? (
           <EmptyState
             icon="calendar"

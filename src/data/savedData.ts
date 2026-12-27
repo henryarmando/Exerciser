@@ -1,5 +1,6 @@
 import type { Exercise } from '../exercises/exercise';
 import { starterExercises } from '../exercises/starterExercises';
+import type { GoalChange } from '../goals/goal';
 import type { Day } from '../plan/day';
 import type { Workout } from '../plan/workout';
 import type { Session, StoredSession } from '../session/session';
@@ -26,9 +27,11 @@ export interface SavedData {
   sessions: Record<Day, Session>;
   /** As it was a few seconds ago at most, so that it can survive the app closing. */
   sessionInProgress: StoredSession | null;
+  /** Every choice of Goal, from the oldest to the newest. */
+  goals: GoalChange[];
 }
 
-const VERSION = 8;
+const VERSION = 9;
 
 /** Each step turns data of that version into the next one. */
 const upgrades: Record<number, (old: any) => object> = {
@@ -75,6 +78,7 @@ const upgrades: Record<number, (old: any) => object> = {
     const savedAt = session && (session.pausedAt ?? session.partStartedAt);
     return { ...old, version: 8, sessionInProgress: session && { ...session, savedAt } };
   },
+  8: (old) => ({ ...old, version: 9, goals: [] }),
 };
 
 /** What the first version of the app started with. The upgrades add the rest. */

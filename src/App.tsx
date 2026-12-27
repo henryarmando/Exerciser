@@ -7,7 +7,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SavedDataProvider } from './data/SavedDataContext';
+import { ReachedGoalsProvider } from './goals/ReachedGoalsContext';
 import { TabBar } from './look/TabBar';
+import type { GoalKey } from './goals/goal';
 import type { Phone } from './phone/Phone';
 import { PhoneProvider, useAppearance } from './phone/PhoneContext';
 import type { Day } from './plan/day';
@@ -18,7 +20,9 @@ import { DayScreen } from './screens/DayScreen';
 import { EndEarlyScreen } from './screens/EndEarlyScreen';
 import { ExerciseFormScreen } from './screens/ExerciseFormScreen';
 import { ExerciseItemScreen } from './screens/ExerciseItemScreen';
+import { ExerciseReportScreen } from './screens/ExerciseReportScreen';
 import { ExercisesScreen } from './screens/ExercisesScreen';
+import { GoalFormScreen } from './screens/GoalFormScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
 import { ReorderScreen } from './screens/ReorderScreen';
 import { RestLengthScreen } from './screens/RestLengthScreen';
@@ -51,6 +55,10 @@ export type Screens = {
   CorrectResult: { day: Day; itemId: number };
   EndEarly: undefined;
   RestLength: undefined;
+  /** One Exercise's own page in Reports. */
+  ExerciseReport: { exerciseId: number };
+  /** Without a Goal, it sets a new one. */
+  GoalForm: { exerciseId: number; goal?: Pick<GoalKey, 'every' | 'type'> };
 };
 
 const Stack = createNativeStackNavigator<Screens>();
@@ -62,11 +70,13 @@ export function App({ phone }: { phone: Phone }) {
       <PhoneProvider value={phone}>
         <SafeAreaProvider initialMetrics={initialWindowMetrics}>
           <SavedDataProvider>
-            <SessionProvider>
-              {/* Dark icons, because the header behind them is coral in both modes */}
-              <StatusBar style="dark" />
-              <Opened />
-            </SessionProvider>
+            <ReachedGoalsProvider>
+              <SessionProvider>
+                {/* Dark icons, because the header behind them is coral in both modes */}
+                <StatusBar style="dark" />
+                <Opened />
+              </SessionProvider>
+            </ReachedGoalsProvider>
           </SavedDataProvider>
         </SafeAreaProvider>
       </PhoneProvider>
@@ -111,6 +121,8 @@ function AllScreens() {
       <Stack.Screen name="CorrectResult" component={CorrectResultScreen} />
       <Stack.Screen name="EndEarly" component={EndEarlyScreen} />
       <Stack.Screen name="RestLength" component={RestLengthScreen} />
+      <Stack.Screen name="ExerciseReport" component={ExerciseReportScreen} />
+      <Stack.Screen name="GoalForm" component={GoalFormScreen} />
     </Stack.Navigator>
   );
 }
