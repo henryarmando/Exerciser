@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { DayPicker } from '../calendar/DayPicker';
-import { Choice, Choices, Label } from '../look/Form';
+import { Label, OneOf } from '../look/Form';
 import { tints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import { dayAndYearInWords, type Day } from '../plan/day';
@@ -29,41 +29,28 @@ export function RepeatFields({ day, entry, now, onChange }: RepeatFieldsProps) {
   const { every, hasEnd, until } = entry;
   return (
     <>
-      <Label>Repeat</Label>
-      <Choices>
-        {[null, ...EVERY].map((each) => (
-          <Choice
-            key={each}
-            role="radio"
-            label={each ? everyLabels[each] : "Doesn't repeat"}
-            tint={tints.cardio}
-            isChosen={each === every}
-            onPress={() => onChange({ ...entry, every: each })}
-          />
-        ))}
-      </Choices>
+      <OneOf
+        label="Repeat"
+        tint={tints.cardio}
+        options={[null, ...EVERY].map((value) => ({ value, name: value ? everyLabels[value] : "Doesn't repeat" }))}
+        chosen={every}
+        onChoose={(chosen) => onChange({ ...entry, every: chosen })}
+      />
       {every && (
         <>
           {(every === 'week' || every === 'month') && (
             <Note>{repeatInWords(now?.every === every ? now : { every, anchor: day })}</Note>
           )}
-          <Label>Ends</Label>
-          <Choices>
-            <Choice
-              role="radio"
-              label="Never"
-              tint={tints.cardio}
-              isChosen={!hasEnd}
-              onPress={() => onChange({ ...entry, hasEnd: false })}
-            />
-            <Choice
-              role="radio"
-              label="On a day"
-              tint={tints.cardio}
-              isChosen={hasEnd}
-              onPress={() => onChange({ ...entry, hasEnd: true })}
-            />
-          </Choices>
+          <OneOf
+            label="Ends"
+            tint={tints.cardio}
+            options={[
+              { value: false, name: 'Never' },
+              { value: true, name: 'On a day' },
+            ]}
+            chosen={hasEnd}
+            onChoose={(chosen) => onChange({ ...entry, hasEnd: chosen })}
+          />
           {hasEnd && (
             <View style={styles.end}>
               <Note>{until ? `Last day: ${dayAndYearInWords(until)}` : 'Choose the last day'}</Note>

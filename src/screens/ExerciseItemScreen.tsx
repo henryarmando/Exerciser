@@ -7,7 +7,7 @@ import type { Screens } from '../App';
 import { missingAmounts, TRACKING_TYPES, trackingLabels, type TrackingType } from '../exercises/exercise';
 import { useExercises } from '../exercises/useExercises';
 import { Button } from '../look/Button';
-import { AmountFields, Choice, Choices, FormScreen, Label, Missing } from '../look/Form';
+import { AmountFields, FormScreen, Missing, OneOf } from '../look/Form';
 import { SwitchRow } from '../look/SettingRows';
 import { categoryTints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
@@ -121,21 +121,13 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
     >
       {repeating && <WhichDays days={days} onChoose={setDays} />}
       {types.length > 1 && (
-        <>
-          <Label>Measure it by</Label>
-          <Choices>
-            {types.map((each) => (
-              <Choice
-                key={each}
-                role="radio"
-                label={trackingLabels[each]}
-                tint={categoryTints[exercise.category]}
-                isChosen={each === type}
-                onPress={() => chooseType(each)}
-              />
-            ))}
-          </Choices>
-        </>
+        <OneOf
+          label="Measure it by"
+          tint={categoryTints[exercise.category]}
+          options={types.map((value) => ({ value, name: trackingLabels[value] }))}
+          chosen={type}
+          onChoose={chooseType}
+        />
       )}
       <AmountFields measure={type} texts={amount} onChange={setAmount} />
       {type !== 'reps' && (

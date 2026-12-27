@@ -7,7 +7,7 @@ import type { Screens } from '../App';
 import { missingAmounts, TRACKING_TYPES, trackingLabels, type Amounts, type TrackingType } from '../exercises/exercise';
 import { useExercises } from '../exercises/useExercises';
 import { Button } from '../look/Button';
-import { AmountFields, Choice, Choices, FormScreen, Label, Missing } from '../look/Form';
+import { AmountFields, FormScreen, Missing, OneOf } from '../look/Form';
 import { categoryTints } from '../look/theme';
 import { Words } from '../look/Words';
 import { usePlan } from '../plan/usePlan';
@@ -101,21 +101,13 @@ export function HandLogItemScreen({ route, navigation }: NativeStackScreenProps<
       }
     >
       {types.length > 1 && (
-        <>
-          <Label>Measure it by</Label>
-          <Choices>
-            {types.map((each) => (
-              <Choice
-                key={each}
-                role="radio"
-                label={trackingLabels[each]}
-                tint={categoryTints[category]}
-                isChosen={each === type}
-                onPress={() => setType(each)}
-              />
-            ))}
-          </Choices>
-        </>
+        <OneOf
+          label="Measure it by"
+          tint={categoryTints[category]}
+          options={types.map((value) => ({ value, name: trackingLabels[value] }))}
+          chosen={type}
+          onChoose={setType}
+        />
       )}
       {sets.map((texts, index) =>
         measures.map((measure) => (

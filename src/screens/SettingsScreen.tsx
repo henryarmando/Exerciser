@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 
 import { restLength } from '../amounts/amounts';
 import type { Screens } from '../App';
-import { Choice, Choices, Label } from '../look/Form';
+import { OneOf } from '../look/Form';
 import { Section } from '../look/Section';
 import { SwitchRow, ValueRow } from '../look/SettingRows';
 import { TabScreen } from '../look/TabScreen';
@@ -41,6 +41,7 @@ function UnitSettings() {
     <Section title="Units">
       <OneOf
         label="Distance"
+        tint={tints.chest}
         options={[
           { value: 'miles', name: 'Miles' },
           { value: 'kilometres', name: 'Kilometres' },
@@ -50,6 +51,7 @@ function UnitSettings() {
       />
       <OneOf
         label="Weight"
+        tint={tints.chest}
         options={[
           { value: 'pounds', name: 'Pounds' },
           { value: 'kilograms', name: 'Kilograms' },
@@ -67,6 +69,7 @@ function WeekSettings() {
     <Section title="Calendar">
       <OneOf
         label="First day of the week"
+        tint={tints.chest}
         options={[
           { value: 1, name: 'Monday' },
           { value: 0, name: 'Sunday' },
@@ -115,6 +118,7 @@ function StreakSettings() {
     <Section title="Streak">
       <OneOf
         label="Streak rule"
+        tint={tints.chest}
         options={[
           { value: 'every-other-day', name: 'Every other day' },
           { value: 'every-day', name: 'Every day' },
@@ -132,34 +136,6 @@ function StreakSettings() {
         A day counts once you finish an exercise. A new rule starts today, and you keep the streak you've earned.
       </Words>
     </Section>
-  );
-}
-
-interface OneOfProps<Value> {
-  label: string;
-  options: { value: Value; name: string }[];
-  chosen: Value;
-  onChoose(value: Value): void;
-}
-
-/** A labelled choice that is saved as soon as it is made. */
-function OneOf<Value extends string | number>({ label, options, chosen, onChoose }: OneOfProps<Value>) {
-  return (
-    <>
-      <Label>{label}</Label>
-      <Choices>
-        {options.map(({ value, name }) => (
-          <Choice
-            key={value}
-            role="radio"
-            label={name}
-            tint={tints.chest}
-            isChosen={value === chosen}
-            onPress={() => onChoose(value)}
-          />
-        ))}
-      </Choices>
-    </>
   );
 }
 

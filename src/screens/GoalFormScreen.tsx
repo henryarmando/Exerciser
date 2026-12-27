@@ -11,7 +11,7 @@ import { GOAL_PERIODS, goalsOf, isSameGoal, type GoalPeriod } from '../goals/goa
 import { goalNames } from '../goals/useGoalInWords';
 import { useGoals } from '../goals/useGoals';
 import { Button } from '../look/Button';
-import { AmountFields, Choice, Choices, FormScreen, Label, Missing } from '../look/Form';
+import { AmountFields, FormScreen, Missing, OneOf } from '../look/Form';
 import { categoryTints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import { periodOf } from '../periods/period';
@@ -81,35 +81,21 @@ export function GoalFormScreen({ route, navigation }: NativeStackScreenProps<Scr
     >
       {!edited && (
         <>
-          <Label>For every</Label>
-          <Choices>
-            {GOAL_PERIODS.map((each) => (
-              <Choice
-                key={each}
-                role="radio"
-                label={capitalised(each)}
-                tint={categoryTints[exercise.category]}
-                isChosen={each === every}
-                onPress={() => setEvery(each)}
-              />
-            ))}
-          </Choices>
+          <OneOf
+            label="For every"
+            tint={categoryTints[exercise.category]}
+            options={GOAL_PERIODS.map((value) => ({ value, name: capitalised(value) }))}
+            chosen={every}
+            onChoose={setEvery}
+          />
           {exercise.trackingTypes.length > 1 && (
-            <>
-              <Label>Measure it by</Label>
-              <Choices>
-                {exercise.trackingTypes.map((each) => (
-                  <Choice
-                    key={each}
-                    role="radio"
-                    label={trackingLabels[each]}
-                    tint={categoryTints[exercise.category]}
-                    isChosen={each === type}
-                    onPress={() => chooseType(each)}
-                  />
-                ))}
-              </Choices>
-            </>
+            <OneOf
+              label="Measure it by"
+              tint={categoryTints[exercise.category]}
+              options={exercise.trackingTypes.map((value) => ({ value, name: trackingLabels[value] }))}
+              chosen={type}
+              onChoose={chooseType}
+            />
           )}
         </>
       )}

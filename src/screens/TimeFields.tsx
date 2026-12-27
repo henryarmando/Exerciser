@@ -1,12 +1,12 @@
 import { StyleSheet, View } from 'react-native';
 
-import { Choice, Choices, Field, Label } from '../look/Form';
+import { Field, Label, OneOf } from '../look/Form';
 import { tints } from '../look/theme';
 import type { TimeEntry } from '../plan/timeOfDay';
 
 export const WHAT_A_TIME_NEEDS = ['an hour from 1 to 12', 'minutes from 0 to 59'];
 
-const HALVES = ['am', 'pm'] as const;
+const HALVES = (['am', 'pm'] as const).map((value) => ({ value, name: value }));
 const FIELDS = [
   { name: 'Hour', part: 'hour' },
   { name: 'Minute', part: 'minute' },
@@ -37,18 +37,12 @@ export function TimeFields({ entry, onChange }: TimeFieldsProps) {
         ))}
       </View>
       <View style={styles.halves}>
-        <Choices>
-          {HALVES.map((half) => (
-            <Choice
-              key={half}
-              role="radio"
-              label={half}
-              tint={tints.chest}
-              isChosen={entry.half === half}
-              onPress={() => onChange({ ...entry, half })}
-            />
-          ))}
-        </Choices>
+        <OneOf
+          tint={tints.chest}
+          options={HALVES}
+          chosen={entry.half}
+          onChoose={(half) => onChange({ ...entry, half })}
+        />
       </View>
     </>
   );
