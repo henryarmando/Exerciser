@@ -399,6 +399,40 @@ def gps_run():
     walk.stop()
 
 
+def press_main_button():
+    # uiautomator doesn't see a screen that changes every second, so go by where the main button was
+    for up in 0, 80, -80, 160, -160:
+        left, top, right, bottom = main_button or (0, int(height * .82), width, int(height * .9))
+        touch((left, top - up, right, bottom - up))
+        time.sleep(2)
+        if not notification():
+            break
+
+
+def gps_without_fix():
+    """Location is allowed, but turned off on the phone."""
+    fresh()
+    add("Run", Miles="0.05")
+    sh("cmd location set-location-enabled false --user 0")
+    print("Location is on:", sh("cmd location is-location-enabled --user 0"))
+    try:
+        tap("Start workout")
+        tap("While using the app", seconds=20)
+        tap("Allow", seconds=20)
+        until("Run")
+        time.sleep(8)
+        picture("run-without-fix")
+        press_main_button()
+        wait_for("Workout complete")
+        picture("without-fix-result")
+        result = next((label for label in shown() if label.startswith("Run, ")), "")
+        check("Without a fix only the time is recorded", re.fullmatch(r"Run, \d+ seconds\. GPS found no distance\. You can add it", result), result)
+        nothing_left_running()
+        check("Location is off afterwards", not location_requests(), location_requests())
+    finally:
+        sh("cmd location set-location-enabled true --user 0")
+
+
 def gps_refused():
     fresh()
     add("Run", Miles="0.05")
@@ -412,13 +446,7 @@ def gps_refused():
     check("Without location the notification says no distance", "so far" not in notification()[1], notification()[:4])
     check("Without access location isn't read", not location_requests() and not has_location_service()[0], has_location_service()[1])
     check("Location wasn't allowed", not check_no_background_location())
-    # uiautomator doesn't see a screen that changes every second, so go by where the main button was
-    for up in 0, 80, -80, 160, -160:
-        left, top, right, bottom = main_button or (0, int(height * .82), width, int(height * .9))
-        touch((left, top - up, right, bottom - up))
-        time.sleep(2)
-        if not notification():
-            break
+    press_main_button()
     ended = device_time()
     wait_for("Workout complete")
     picture("refused-result")
@@ -1081,7 +1109,7 @@ def backup_without_activities():
 
 
 PARTS = {
-    "gps": [smoke, gps_run, gps_refused],
+    "gps": [smoke, gps_run, gps_refused, gps_without_fix],
     "reminders": [reminders, reminders_refused],
     "backup": [backup, backup_cut_off, backup_no_space, backup_without_activities],
     # The clock is the host's after a restart, so change it only after that
