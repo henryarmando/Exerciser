@@ -11,9 +11,11 @@ import { SwitchRow, ValueRow } from '../look/SettingRows';
 import { TabScreen } from '../look/TabScreen';
 import { tints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
-import { usePhone } from '../phone/PhoneContext';
+import { usePhone, useToday } from '../phone/PhoneContext';
+import { dayOf } from '../plan/day';
 import type { Units } from '../settings/settings';
 import { useSettings } from '../settings/useSettings';
+import { ruleOn, withRuleFrom } from '../streak/streak';
 import { LockedPhoneTestScreen } from './LockedPhoneTestScreen';
 
 /** Each subject is its own section component. A new one only has to be added to the list here. */
@@ -28,6 +30,7 @@ export function SettingsScreen() {
       <UnitSettings />
       <WeekSettings />
       <RestSettings />
+      <StreakSettings />
       {/* TEMPORARY (ticket #3) */}
       <Pressable
         accessibilityRole="button"
@@ -115,6 +118,35 @@ function RestSettings() {
   );
 }
 
+function StreakSettings() {
+  const { settings, change } = useSettings();
+  const { clock } = usePhone();
+  const colors = useColors();
+  const { streakRules } = settings;
+  return (
+    <Section title="Streak">
+      <OneOf
+        label="Streak rule"
+        options={[
+          { value: 'every-other-day', name: 'Every other day' },
+          { value: 'every-day', name: 'Every day' },
+        ]}
+        chosen={ruleOn(streakRules, dayOf(useToday()))}
+        onChoose={(rule) => change({ streakRules: withRuleFrom(streakRules, dayOf(clock.now()), rule) })}
+      />
+      <Words size={15} color={colors.quietText} style={[styles.note, styles.underChoices]}>
+        Every other day: one day off is fine, but two in a row end your streak.
+      </Words>
+      <Words size={15} color={colors.quietText} style={styles.note}>
+        Every day: any day off ends your streak.
+      </Words>
+      <Words size={15} color={colors.quietText} style={styles.note}>
+        A day counts once you finish an exercise. A new rule starts today, and you keep the streak you've earned.
+      </Words>
+    </Section>
+  );
+}
+
 interface OneOfProps<Value> {
   label: string;
   options: { value: Value; name: string }[];
@@ -145,5 +177,6 @@ function OneOf<Value extends string | number>({ label, options, chosen, onChoose
 
 const styles = StyleSheet.create({
   note: { marginLeft: 4, marginBottom: 8, lineHeight: 21 },
+  underChoices: { marginTop: 12 },
   test: { minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });

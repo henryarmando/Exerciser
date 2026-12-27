@@ -2,6 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -22,11 +23,12 @@ import { ReportsScreen } from './screens/ReportsScreen';
 import { ReorderScreen } from './screens/ReorderScreen';
 import { RestLengthScreen } from './screens/RestLengthScreen';
 import { RestScreen } from './screens/RestScreen';
+import { ResumeScreen } from './screens/ResumeScreen';
 import { SessionScreen } from './screens/SessionScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TodayScreen } from './screens/TodayScreen';
 import { WorkoutTimeScreen } from './screens/WorkoutTimeScreen';
-import { SessionProvider } from './session/SessionContext';
+import { SessionProvider, useWaitingSession } from './session/SessionContext';
 
 /** The screens that open over the tabs, and what each needs to be told. */
 export type Screens = {
@@ -63,14 +65,31 @@ export function App({ phone }: { phone: Phone }) {
             <SessionProvider>
               {/* Dark icons, because the header behind them is coral in both modes */}
               <StatusBar style="dark" />
-              <NavigationContainer documentTitle={{ enabled: false }}>
-                <AllScreens />
-              </NavigationContainer>
+              <Opened />
             </SessionProvider>
           </SavedDataProvider>
         </SafeAreaProvider>
       </PhoneProvider>
     </GestureHandlerRootView>
+  );
+}
+
+/** An interrupted Session comes before everything else, so it can't be missed or replaced. */
+function Opened() {
+  const { waiting } = useWaitingSession();
+  const [decidedOn, setDecidedOn] = useState<Day | null>(null);
+  if (waiting) return <ResumeScreen session={waiting} onDecide={setDecidedOn} />;
+  return (
+    <NavigationContainer
+      documentTitle={{ enabled: false }}
+      initialState={
+        decidedOn === null
+          ? undefined
+          : { routes: [{ name: 'Tabs' }, { name: 'Session', params: { day: decidedOn } }] }
+      }
+    >
+      <AllScreens />
+    </NavigationContainer>
   );
 }
 

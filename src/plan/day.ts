@@ -49,3 +49,9 @@ export const monthInWords = (month: Month) => `${MONTHS[Number(month.slice(5)) -
 
 /** "24 December" */
 export const dateInWords = (day: Day) => `${dateOf(day)} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
+
+/** By the calendar and not by 24 hours, because days are longer or shorter when clocks change. */
+export function dayBefore(day: Day): Day {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, date - 1)).toISOString().slice(0, 10);
+}

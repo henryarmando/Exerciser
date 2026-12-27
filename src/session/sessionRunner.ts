@@ -1,10 +1,10 @@
 import type { SavedDataStore } from '../data/SavedDataContext';
 import type { LockedNotification, Phone, RunningWhileLocked, SoundName } from '../phone/Phone';
-import type { Day } from '../plan/day';
+import { dayOf, type Day } from '../plan/day';
 import { startCountdown } from './countdown';
 import {
-  addToRest, advance, begin, completeSet, correct, endEarly, isInProgress, partEndsAt, pause, reorder, resume, skip,
-  type Change, type Correction, type Ended, type SessionInProgress, type SessionItem,
+  addToRest, advance, begin, completeSet, correct, endEarly, interrupted, isInProgress, partEndsAt, pause, reorder, resume, skip, withSession,
+  type Change, type Correction, type Ended, type Session, type SessionInProgress, type SessionItem,
 } from './session';
 import { steadyClock } from './steadyClock';
 import { nameOf, progressOf } from './words';
@@ -17,6 +17,8 @@ const sounds: Record<Ended, SoundName | null> = {
 };
 
 const DOUBLE_TAP = 700; // In milliseconds
+/** Nobody says when the app is about to be closed, so while a Session runs it is saved this often. */
+const SAVE_EVERY = 10_000;
 
 export type SessionRunner = ReturnType<typeof createSessionRunner>;
 
@@ -26,11 +28,15 @@ export type SessionRunner = ReturnType<typeof createSessionRunner>;
  */
 export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
   let session: SessionInProgress | null = null;
+  const { sessionInProgress } = saved.current();
+  /** The one the app was closed on, until the user carries on with it or it ends. */
+  let waiting = sessionInProgress && interrupted(sessionInProgress);
   let clock = steadyClock(phone.clock);
   let isStarting = false;
   let running: RunningWhileLocked | null = null;
   let stopCountdown = () => {};
   let countingTo: number | null = null;
+  let cancelNextSave = () => {};
   /** When it last went on to another part or its end, and when the user last changed what the buttons do. */
   let movedAt = -Infinity;
   let tappedAt = -Infinity;
@@ -54,18 +60,26 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
       carryOnWith(changed.session);
     } else {
       stop();
-      const { day } = changed.session;
-      saved.save({ sessions: { ...saved.current().sessions, [day]: changed.session }, sessionInProgress: null });
+      record(changed.session);
     }
     listeners.forEach((listener) => listener());
   }
 
+  const record = (over: Session) =>
+    saved.save({ sessions: withSession(saved.current().sessions, over), sessionInProgress: null });
+
   function carryOnWith(changed: SessionInProgress) {
+    if (changed !== session) running?.update(notificationFor(changed));
     session = changed;
     countDownTo(partEndsAt(changed));
-    running?.update(notificationFor(changed));
-    saved.save({ sessionInProgress: changed });
+    saved.save({ sessionInProgress: { ...changed, savedAt: now() } });
+    cancelNextSave();
+    cancelNextSave =
+      changed.pausedAt === null ? clock.wakeAt(new Date(now() + SAVE_EVERY), catchUp) : () => {};
   }
+
+  /** Moves on if a timer has ended, and saves either way. */
+  const catchUp = () => change((current) => ({ session: current, ended: null }));
 
   function countDownTo(endsAt: number | null) {
     if (endsAt === countingTo) return; // Starting again could lose a beep that is just due
@@ -80,7 +94,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
               endsAt: new Date(endsAt),
               // So that what is on screen changes with the beep
               onBeep: () => listeners.forEach((listener) => listener()),
-              onEnd: () => change((current) => ({ session: current, ended: null })),
+              onEnd: catchUp,
             },
           );
   }
@@ -103,10 +117,44 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
 
   function stop() {
     countDownTo(null);
+    cancelNextSave();
     allowScreenOff();
     running?.stop();
     session = null;
     running = null;
+  }
+
+  /** Puts a Session on the phone. Says whether that worked. Call it while the app is on screen. */
+  async function launch(prepare: () => SessionInProgress) {
+    if (session || isStarting) return false;
+    isStarting = true;
+    try {
+      await phone.whileLocked.requestNotificationAccess();
+      clock = steadyClock(phone.clock);
+      const launched = prepare();
+      movedAt = tappedAt = now();
+      try {
+        running = phone.whileLocked.start({ ...notificationFor(launched), usesLocation: false });
+      } catch {
+        return false; // The phone was locked while Android asked about notifications
+      }
+      allowScreenOff = phone.screen.keepOn();
+      waiting = null;
+      carryOnWith(launched);
+      listeners.forEach((listener) => listener());
+      return true;
+    } finally {
+      isStarting = false;
+    }
+  }
+
+  function endWaiting() {
+    if (!waiting || isStarting) return;
+    const { session: over } = endEarly(waiting, null, now());
+    waiting = null;
+    tappedAt = now();
+    record(over as Session);
+    listeners.forEach((listener) => listener());
   }
 
   /** A change of the Session on screen, unless a timer has moved it on since: then the user meant something else. */
@@ -128,28 +176,18 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     },
     /** The time by the Session's own clock, in milliseconds. */
     now,
-    /** Says whether it started. It doesn't if there is one already. Call it while the app is on screen. */
-    async start(day: Day, items: SessionItem[]) {
-      if (session || isStarting) return false;
-      isStarting = true;
-      try {
-        await phone.whileLocked.requestNotificationAccess();
-        clock = steadyClock(phone.clock);
-        const started = begin(day, items, now());
-        movedAt = tappedAt = now();
-        try {
-          running = phone.whileLocked.start({ ...notificationFor(started), usesLocation: false });
-        } catch {
-          return false; // The phone was locked while Android asked about notifications
-        }
-        allowScreenOff = phone.screen.keepOn();
-        carryOnWith(started);
-        listeners.forEach((listener) => listener());
-        return true;
-      } finally {
-        isStarting = false;
-      }
+    /** One the app was closed on, paused. The user has yet to say what to do with it. */
+    waiting: () => waiting,
+    /** Goes on with the one that is waiting, still paused. */
+    carryOn: async () => waiting !== null && launch(() => waiting!),
+    /** Ends the one that is waiting, as Ended Early, with everything that was done. */
+    endWaiting,
+    /** The same, once the day it started is over. One that isn't waiting may go on past midnight. */
+    endWaitingFromEarlierDay() {
+      if (waiting && dayOf(phone.clock.now()) > waiting.day) endWaiting();
     },
+    /** Says whether it started. It doesn't if there is one already. */
+    start: async (day: Day, items: SessionItem[]) => waiting === null && launch(() => begin(day, items, now())),
     completeSet: (seen: SessionInProgress) => changeSeen(seen, (current) => completeSet(current, now())),
     skip: (seen: SessionInProgress) => changeSeen(seen, (current) => skip(current, now())),
     addToRest: () => adjust(addToRest),
