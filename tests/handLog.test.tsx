@@ -264,6 +264,9 @@ describe('Which days can be logged', () => {
     shows("✓ Today's workout is done, in 20 minutes.");
     expect(button('Start workout')).toBeNull();
     isLabelled('Streak: 1 workout day');
+    await openTab('Reports');
+    isLabelled('Workouts done: 1');
+    isLabelled('Total time: 20 minutes');
   });
 
   test('today with nothing planned, which Today knows too', async () => {
