@@ -182,7 +182,7 @@ function NothingDone({ period, today }: { period: Period; today: Day }) {
       <Words size={17} color={colors.quietText} style={styles.centered}>
         {isNow
           ? 'Once you do a set, your time, categories and totals appear here. Until then, you can look back.'
-          : 'Rest is part of it too. Look at another time to see your totals.'}
+          : 'Rest days are part of it too. Look at another time to see your totals.'}
       </Words>
     </View>
   );

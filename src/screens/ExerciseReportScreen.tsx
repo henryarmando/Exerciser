@@ -18,8 +18,8 @@ import { PeriodPicker } from '../reports/PeriodPicker';
 import { sessionsIn, sessionsOf, totalOf } from '../reports/totals';
 import { useHistory } from '../reports/useHistory';
 import { usePeriod } from '../reports/usePeriod';
+import { TotalChart, WeightChart } from './ExerciseCharts';
 import { ExerciseHistory } from './ExerciseHistory';
-import { TotalTrend, WeightTrend } from './ExerciseTrend';
 import { PersonalBests } from './PersonalBests';
 
 /** Growth compares weeks, months and years. A single day has its place in the week's chart. */
@@ -60,9 +60,9 @@ export function ExerciseReportScreen({ route, navigation }: NativeStackScreenPro
             {/* Everything is new in another period, so the charts grow again */}
             <View key={`${period.kind} ${period.first}`}>
               {TRACKING_TYPES.filter((type) => totalOf(history, type) > 0).map((type) => (
-                <TotalTrend key={type} type={type} history={history} period={period} today={today} />
+                <TotalChart key={type} type={type} history={history} period={period} today={today} />
               ))}
-              <WeightTrend history={history} period={period} today={today} />
+              <WeightChart history={history} period={period} today={today} />
               <PersonalBests history={history} today={today} />
               <ExerciseHistory sessions={sessionsIn(history, period)} today={today} />
             </View>
