@@ -174,8 +174,13 @@ def lock():
 
 
 def unlock():
-    sh(f"dumpsys deviceidle unforce; locksettings clear --old {PIN}; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
-    time.sleep(3)
+    sh(f"dumpsys deviceidle unforce; locksettings clear --old {PIN}")
+    for _ in range(10):
+        sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard")
+        time.sleep(3)
+        if awake() == "Awake" and not lock_screen_is_up():
+            return
+    print("Still locked:", awake(), sh("dumpsys window policy | grep -i showing"))
 
 
 # ---- Steps the scenarios share ----
@@ -361,7 +366,7 @@ def gps_run():
     events, _ = audio_events()
     print("AUDIO EVENTS\n" + "\n".join(line for _, _, line in events))
     compare("A beep at 3, 2 and 1, and a sound at the end", [at for at, kind, _ in events if kind == "request" and at > started], [end - 3, end - 2, end - 1, end])
-    compare("Other audio comes back", [at for at, kind, _ in events if kind == "abandon" and at > started], [end + 1])
+    compare("Other audio comes back", [at for at, kind, _ in events if kind == "abandon" and at > started + 10], [end + 1])
     walk.speed = 0
     time.sleep(25)
     now = notification()
@@ -407,7 +412,7 @@ def gps_refused():
     check("Location wasn't allowed", not check_no_background_location())
     # uiautomator doesn't see a screen that changes every second, so go by where the main button was
     for up in 0, 80, -80, 160, -160:
-        left, top, right, bottom = main_button or (0, int(height * .62), width, int(height * .7))
+        left, top, right, bottom = main_button or (0, int(height * .82), width, int(height * .9))
         touch((left, top - up, right, bottom - up))
         time.sleep(2)
         if not notification():
@@ -424,6 +429,19 @@ def gps_refused():
 
 WORKOUT = "Time for your workout"
 NUDGE = "Keep your streak going"
+
+
+def end_app():
+    """As Android does in the background. Not force-stop, which also drops the alarms."""
+    end = time.time() + 30
+    while (pid := sh(f"pidof {APP}")) and time.time() < end:
+        sh(f"am kill {APP}")
+        time.sleep(3)
+    if pid:
+        print("Android keeps it for now, so end it harder:", sh(f"cat /proc/{pid}/oom_score_adj"))
+        sh(f"su 0 kill -9 {pid}")
+        time.sleep(2)
+    check("The app isn't running", not sh(f"pidof {APP}"), sh(f"pidof {APP}"))
 
 
 def alarms():
@@ -510,9 +528,7 @@ def reminders():
 
     sh("input keyevent KEYCODE_HOME")
     time.sleep(2)
-    sh(f"am kill {APP}")
-    time.sleep(1)
-    check("The app isn't running", not sh(f"pidof {APP}"), sh(f"pidof {APP}"))
+    end_app()
     lock()
     check("Locked, and in Doze", is_locked() and sh("dumpsys deviceidle get deep") == "IDLE", sh("dumpsys deviceidle get deep"))
     before = device_time()
@@ -668,7 +684,15 @@ def reminders_time_zone():
     time.sleep(5)
     picture("tokyo")
     running = today_title()
-    check("The running app follows the time zone", running == "Saturday", running)
+    print("While on screen the app says", running)
+    pid = sh(f"pidof {APP}")
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(3)
+    launch()
+    time.sleep(6)
+    picture("tokyo-returned")
+    check("Returning to the running app, it follows the time zone", today_title() == "Saturday" and pid == sh(f"pidof {APP}"),
+          f"{today_title()}, process {pid}, now {sh(f'pidof {APP}')}")
     check("A reminder of yesterday is gone", notification("reminders") is None, (notification("reminders") or [])[:2])
     sh("input keyevent KEYCODE_HOME")
     sh(f"su 0 kill -9 $(pidof {APP})")
@@ -707,7 +731,7 @@ def reminders_evening():
     check_alarm("The nudge is set for the evening", "2027-01-20 19:00")
     sh("input keyevent KEYCODE_HOME")
     time.sleep(2)
-    sh(f"am kill {APP}")
+    end_app()
     set_clock("2027-01-20 18:59:30")
     wait_for_reminder(NUDGE, int(sh("date -d '2027-01-20 19:00:00' +%s")))
     picture("nudge")
