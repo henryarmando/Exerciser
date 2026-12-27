@@ -20,9 +20,9 @@ type SetTexts = Record<TrackingType, string[]>;
 /** Enters what was done of one Exercise, and hands it back to the Session being logged. */
 export function HandLogItemScreen({ route, navigation }: NativeStackScreenProps<Screens, 'HandLogItem'>) {
   const { params } = route;
-  const { day } = params;
+  const { day, slot } = params;
   const { settings } = useSettings();
-  const { workout } = usePlan(day);
+  const { workout } = usePlan(day, slot);
   const { find } = useExercises();
   const { amountFrom, textsFor } = useAmounts();
   const original = 'item' in params ? params.item : undefined;
@@ -81,7 +81,7 @@ export function HandLogItemScreen({ route, navigation }: NativeStackScreenProps<
             { id, exerciseId: exercise.id, name, category, restBetweenSets: settings.defaultRest, ...original, result },
             type,
           );
-    navigation.popTo('HandLog', { day, changed: { id, item } });
+    navigation.popTo('HandLog', { day, slot, changed: { id, item } });
   }
 
   const change = (index: number, measure: TrackingType, changed: string[]) =>
@@ -133,7 +133,7 @@ export function HandLogItemScreen({ route, navigation }: NativeStackScreenProps<
         <View style={styles.remove}>
           <Button
             label="Remove from session"
-            onPress={() => navigation.popTo('HandLog', { day, changed: { id, item: null } })}
+            onPress={() => navigation.popTo('HandLog', { day, slot, changed: { id, item: null } })}
           />
         </View>
       )}

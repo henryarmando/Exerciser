@@ -2,9 +2,7 @@ import type { Exercise } from '../exercises/exercise';
 import { starterExercises } from '../exercises/starterExercises';
 import type { GoalChange } from '../goals/goal';
 import type { Day } from '../plan/day';
-import type { UsualTime } from '../plan/plan';
-import type { RepeatingItem } from '../plan/repeat';
-import type { Workout } from '../plan/workout';
+import type { WorkoutPlan } from '../plan/plan';
 import type { Session, StoredSession } from '../session/session';
 import type { Settings } from '../settings/settings';
 
@@ -21,22 +19,22 @@ export interface SavedData {
   nextExerciseId: number;
   /** No longer in the library, but past plans still refer to them. */
   deletedExercises: Exercise[];
-  /** The plan of days with items of their own, or changed by hand. What was actually done is stored apart from it. */
-  workouts: Record<Day, Workout>;
-  /** What is planned for all other days. See `Plan`. */
-  repeatingItems: RepeatingItem[];
-  usualTimes: UsualTime[];
+  /**
+   * The plan of each day's first Workout, then of its second, and so on. A Workout's place in this list
+   * is its slot. What was actually done is stored apart from it. There is always at least one.
+   */
+  plans: WorkoutPlan[];
   nextItemId: number;
   settings: Settings;
-  /** What was done, by the day it was started. A day has at most one Session. */
-  sessions: Record<Day, Session>;
+  /** What was done, by the day it was started. At most one for each slot, in that order. A day without any isn't there. */
+  sessions: Record<Day, Session[]>;
   /** As it was a few seconds ago at most, so that it can survive the app closing. */
   sessionInProgress: StoredSession | null;
   /** Every choice of Goal, from the oldest to the newest. */
   goals: GoalChange[];
 }
 
-const VERSION = 13;
+const VERSION = 14;
 
 /** Each step turns data of that version into the next one. */
 const upgrades: Record<number, (old: any) => object> = {
@@ -120,6 +118,15 @@ const upgrades: Record<number, (old: any) => object> = {
     ...old,
     version: 13,
     settings: { ...old.settings, reminders: { workout: true, evening: true, eveningTime: '19:00' } },
+  }),
+  13: ({ workouts, repeatingItems, usualTimes, ...old }) => ({
+    ...old,
+    version: 14,
+    plans: [{ workouts, repeatingItems, usualTimes }],
+    sessions: Object.fromEntries(
+      Object.entries(old.sessions).map(([day, session]: [string, any]) => [day, [{ ...session, slot: 0 }]]),
+    ),
+    sessionInProgress: old.sessionInProgress && { ...old.sessionInProgress, slot: 0 },
   }),
 };
 

@@ -3,20 +3,20 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { onTimer } from '../amounts/amounts';
+import type { WorkoutKey } from '../App';
 import { Button } from '../look/Button';
 import { FadingScroll } from '../look/FadingScroll';
 import { useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import { useAppearance } from '../phone/PhoneContext';
-import type { Day } from '../plan/day';
 import { secondsLeft, type SessionInProgress } from '../session/session';
 import { useInterruptedSession } from '../session/SessionContext';
 import { nameOf, progressOf } from '../session/words';
 
 interface ResumeScreenProps {
   session: SessionInProgress;
-  /** Told the day of the Session just before it goes on or ends, and null if it couldn't go on. */
-  onDecide(day: Day | null): void;
+  /** Told which Session it was just before it goes on or ends, and null if it couldn't go on. */
+  onDecide(workout: WorkoutKey | null): void;
 }
 
 /** Takes the place of the whole app until the user says what to do with the Session it was closed on. */
@@ -28,12 +28,12 @@ export function ResumeScreen({ session, onDecide }: ResumeScreenProps) {
   const left = secondsLeft(session, 0); // It is paused, so the time now doesn't matter
 
   async function goOn() {
-    onDecide(session.day);
+    onDecide({ day: session.day, slot: session.slot });
     if (!(await carryOn())) onDecide(null);
   }
 
   function end() {
-    onDecide(session.day);
+    onDecide({ day: session.day, slot: session.slot });
     endInterrupted();
   }
 

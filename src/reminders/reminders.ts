@@ -3,7 +3,7 @@ import type { Reminder } from '../phone/Phone';
 import { dayAfter, dayOf, type Day } from '../plan/day';
 import { workoutOn } from '../plan/plan';
 import { timeInWords, timeOf } from '../plan/timeOfDay';
-import { hasResults, SEEMS_ABANDONED } from '../session/session';
+import { hasResults, SEEMS_ABANDONED, sessionIn } from '../session/session';
 import { streakAtRiskOn, streakHistoryOf, streakInWords } from '../streak/streak';
 
 /** Enough for a Workout that Repeats monthly to be remembered by someone who opens the app only for it. */
@@ -25,33 +25,34 @@ export function remindersFrom(today: Day, data: SavedData): Reminder[] {
 
 function remindersOn(day: Day, data: SavedData): Reminder[] {
   const { reminders } = data.settings;
-  const time = isToDo(day, data) ? workoutOn(data, day)?.time : null;
-  const workoutAt = time ? `${day}T${time}` : null;
+  // Two at the same moment would be one too many, here and below
+  const times = [...new Set(data.plans.flatMap((plan, slot) => (isToDo(day, slot, data) ? (workoutOn(plan, day)?.time ?? []) : [])))].sort();
   const eveningAt = reminders.evening ? eveningOf(day, data) : null;
   const streak = eveningAt ? streakAtRiskOn(day, streakHistoryOf(data)) : 0;
   const length = streakInWords(streak);
 
   const all: Reminder[] = [];
-  // Two at the same moment would be one too many
-  const isBoth = reminders.workout && streak > 0 && workoutAt === eveningAt;
-  if (reminders.workout && workoutAt) {
+  const isBoth = (workoutAt: string) => reminders.workout && streak > 0 && workoutAt === eveningAt;
+  const atTimes = times.map((time) => ({ time, workoutAt: `${day}T${time}` }));
+  for (const { workoutAt } of reminders.workout ? atTimes : []) {
     all.push({
       id: `workout ${workoutAt}`,
       at: workoutAt,
       title: 'Time for your workout',
-      text: isBoth
+      text: isBoth(workoutAt)
         ? `Finish one exercise today to keep your streak of ${length}.`
         : "It's ready when you are.",
     });
   }
-  if (eveningAt && streak > 0 && !isBoth) {
+  if (eveningAt && streak > 0 && !atTimes.some(({ workoutAt }) => isBoth(workoutAt))) {
+    const later = atTimes.find(({ workoutAt }) => workoutAt > eveningAt);
     all.push({
       id: `evening ${eveningAt}`,
       at: eveningAt,
       title: 'Keep your streak going',
       text:
-        time && workoutAt! > eveningAt
-          ? `You're at ${length}. Your workout at ${timeInWords(time)} can keep it going.`
+        later
+          ? `You're at ${length}. Your workout at ${timeInWords(later.time)} can keep it going.`
           : `You're at ${length}. Finish one exercise today to keep it going.`,
     });
   }
@@ -59,9 +60,10 @@ function remindersOn(day: Day, data: SavedData): Reminder[] {
 }
 
 /** Not once something of it was done, as in Today, and not while the user is at it. */
-function isToDo(day: Day, { sessions, sessionInProgress }: SavedData) {
-  const session = sessions[day];
-  return sessionInProgress?.day !== day && !(session && hasResults(session));
+function isToDo(day: Day, slot: number, { sessions, sessionInProgress }: SavedData) {
+  const session = sessionIn(sessions, day, slot);
+  const isUnderWay = sessionInProgress?.day === day && sessionInProgress.slot === slot;
+  return !isUnderWay && !(session && hasResults(session));
 }
 
 /**

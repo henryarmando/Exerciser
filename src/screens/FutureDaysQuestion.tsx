@@ -12,15 +12,15 @@ import type { WorkoutItem } from '../plan/workout';
  * After repeating items were moved, asks whether future days should follow. Until that is
  * answered, and when the screen is left without an answer, the change is for just this day.
  */
-export function useFutureDaysQuestion(day: Day) {
-  const { workout, differsFromFuture, arrangeFutureDays } = usePlan(day);
-  const [since, setSince] = useState<{ day: Day; items: WorkoutItem[] } | null>(null);
+export function useFutureDaysQuestion(day: Day, slot: number) {
+  const { workout, differsFromFuture, arrangeFutureDays } = usePlan(day, slot);
+  const [since, setSince] = useState<{ day: Day; slot: number; items: WorkoutItem[] } | null>(null);
   useFocusEffect(useCallback(() => () => setSince(null), []));
 
-  const isAsking = since?.day === day && differsFromFuture(since.items);
+  const isAsking = since?.day === day && since.slot === slot && differsFromFuture(since.items);
   return {
     /** To be called just before each such change. */
-    onArrange: () => setSince((old) => (old?.day === day ? old : { day, items: workout?.items ?? [] })),
+    onArrange: () => setSince((old) => (old?.day === day && old.slot === slot ? old : { day, slot, items: workout?.items ?? [] })),
     question: isAsking && (
       <Question
         onKeep={() => setSince(null)}

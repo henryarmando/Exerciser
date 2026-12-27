@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react-native';
 
 import { fakePhone } from './fakePhone';
-import { openApp, openTab, tap, wait } from './openApp';
+import { openApp, openTab, pressBack, tap, wait } from './openApp';
 
 const welcome = 'Welcome. Everything you plan and do stays on this phone.';
 
@@ -19,7 +19,7 @@ describe('Tabs', () => {
     ['Calendar', 'Tap a day to see it or plan it'],
     ['Exercises', '25 in your library'],
     ['Reports', 'Nothing to report yet'],
-    ['Settings', 'Units'],
+    ['Goals', 'No goals yet'],
   ])('%s can be reached and explains what will appear there', async (tab, emptyState) => {
     await openApp(fakePhone());
 
@@ -35,8 +35,13 @@ describe('Tabs', () => {
 
   test('Settings shows which version is installed', async () => {
     await openApp(fakePhone());
-    await openTab('Settings');
+    await tap('Settings');
+    expect(screen.getByRole('header', { name: 'Settings' })).toBeVisible();
     expect(screen.getByText('Version 1.2.3')).toBeVisible();
+    // The tabs stay in reach, and Back leads to where it was opened
+    await pressBack();
+    expect(screen.getByRole('tab', { name: 'Today' })).toBeSelected();
+    expect(screen.queryByText('Version 1.2.3')).toBeNull();
   });
 });
 
@@ -106,7 +111,7 @@ describe('Saved data', () => {
     const phone = fakePhone();
     await openApp(phone);
     await tap('Got it');
-    expect(JSON.parse(phone.storage.read()!)).toMatchObject({ version: 13 });
+    expect(JSON.parse(phone.storage.read()!)).toMatchObject({ version: 14 });
   });
 
   test.each([

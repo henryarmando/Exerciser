@@ -6,7 +6,7 @@ import { startCountdown } from './countdown';
 import { startRunMeter, type Measured, type RunMeter, type Signal } from './runMeter';
 import {
   addToRest, advance, asInterrupted, begin, completeSet, correct, endAbandoned, endCutOff, endEarly, finishAtTarget, isInProgress,
-  isRunNext, needsGps, partEndsAt, pause, ready, reorder, resume, runUnderWay, SEEMS_ABANDONED, skip, withSession,
+  isRunNext, needsGps, partEndsAt, pause, putSession, ready, reorder, resume, runUnderWay, SEEMS_ABANDONED, sessionIn, skip, withSession,
   type Change, type Correction, type Ended, type Session, type SessionInProgress, type SessionItem,
 } from './session';
 import { steadyClock } from './steadyClock';
@@ -271,7 +271,8 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
       if (session && now() >= abandonedFrom(session)) catchUp();
     },
     /** Says whether it started. It doesn't if there is one already. */
-    start: async (day: Day, items: SessionItem[]) => interrupted === null && launch(() => begin(day, items, now())),
+    start: async (day: Day, slot: number, items: SessionItem[]) =>
+      interrupted === null && launch(() => begin(day, slot, items, now())),
     completeSet: (seen: SessionInProgress) => changeSeen(seen, (current) => completeSet(current, now(), canMeasure)),
     skip: (seen: SessionInProgress) => changeSeen(seen, (current) => skip(current, now())),
     addToRest: () => adjust(addToRest),
@@ -294,12 +295,13 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     },
     reorder: (ids: number[]) => adjust((current) => reorder(current, ids)),
     endEarly: (reason: string | null) => change((current) => endEarly(current, reason, now())),
-    /** Corrects a Result of the Session started on this day, whether or not it is over. */
-    correct(day: Day, itemId: number, correction: Correction) {
-      adjust((current) => (current.day === day ? correct(current, itemId, correction) : current));
-      if (session?.day === day) return;
+    /** Corrects a Result of the Session of one of this day's Workouts, whether or not it is over. */
+    correct(day: Day, slot: number, itemId: number, correction: Correction) {
+      const isIt = (each: Pick<Session, 'day' | 'slot'> | null) => each?.day === day && each.slot === slot;
+      adjust((current) => (isIt(current) ? correct(current, itemId, correction) : current));
+      if (isIt(session)) return;
       const { sessions } = saved.current();
-      saved.save({ sessions: { ...sessions, [day]: correct(sessions[day], itemId, correction) } });
+      saved.save({ sessions: putSession(sessions, correct(sessionIn(sessions, day, slot)!, itemId, correction)) });
     },
     /** The app is closing. What was saved stays. */
     close: stop,

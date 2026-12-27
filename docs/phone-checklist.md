@@ -4,15 +4,13 @@ What only a real phone can show. Do it before each big release. It takes about 4
 
 Go through it in this order: later steps use what earlier ones set up. If something doesn't happen as described, write down what did happen and go on with the next step.
 
-Start on a day without a workout behind you, because the app does one workout a day.
-
 **You need:** the phone, charged above 50%, with its sound on. Music from any app. For part 2, a route whose length you know: one lap of a running track is 400 metres, or press and hold a spot in Google Maps and use "Measure distance".
 
 ## Part 1: at home
 
 ### 1. Update (3 minutes)
 
-1. Open Exerciser as it is now. Write down the version in Settings, and what is planned for today, if anything. If nothing is, add an exercise.
+1. Open Exerciser as it is now. Write down the version in Settings (from version 0.10, the button with two sliders at the top right of Today), and what is planned for today, if anything. If nothing is, add an exercise.
 2. Install the new version over the old one, as the README describes. Don't uninstall the old one.
 3. Open Exerciser.
 
@@ -57,17 +55,17 @@ You don't have to do the exercises. Stay within earshot.
 
 ### 4. Backup (2 minutes)
 
-1. In Exerciser, open Settings and scroll to the bottom. Tap "Save a backup". Choose Google Drive if you have it, or else Downloads, and save.
+1. In Exerciser, open Settings from Today and scroll to the bottom. Tap "Save a backup". Choose Google Drive if you have it, or else Downloads, and save.
 2. Tap "Restore a backup", then "Choose a backup", and choose that file.
 3. Look at what it says is in it. Tap "Replace everything". That is safe, because the file is from just now.
 
-**Should happen:** "Saved, and checked that it's complete." After restoring, the app says all is restored, and today's workout is still marked as done in the calendar.
+**Should happen:** "Saved, and checked that it's complete." After restoring, the app says all is restored, and today is still marked as completed in the calendar.
 
 **Note:** what it said after saving, if it was something else. That can happen with Google Drive.
 
 ### 5. How it looks and reads (3 minutes)
 
-1. Open each of the five tabs once, then a few days in the calendar. Scroll through Reports.
+1. Open each of the five tabs once, then a few days in the calendar. Set a goal in Goals, and see it under the month in Calendar. Scroll through Reports.
 2. Turn on dark mode (swipe down twice from the top of the phone and tap "Dark theme"). Open the tabs again.
 3. In Android's Settings, search for "font size" and choose the largest. Look at Today, a form and Reports. Put it back afterwards.
 

@@ -4,17 +4,18 @@ import type { Day } from '../plan/day';
 import { estimateSeconds } from '../plan/estimate';
 import type { ExerciseItem, WorkoutItem } from '../plan/workout';
 import type { Settings } from '../settings/settings';
-import { hasResults, type SessionExercise } from './session';
+import { hasResults, sessionIn, type SessionExercise } from './session';
 
 /** What goes into a Hand-Logged Session. It has no Rests, because nobody timed them. */
 
 /**
- * Whether a Session can be added to a day by hand. There is at most one a day, and what was done
- * with the app is never replaced. One in which nothing at all was done isn't worth keeping.
+ * Whether one of a day's Workouts can be logged by hand. Each has at most one Session, and what was
+ * done with the app is never replaced. One in which nothing at all was done isn't worth keeping.
  */
-export function canLogByHand({ sessions, sessionInProgress }: SavedData, day: Day, today: Day) {
+export function canLogByHand({ sessions, sessionInProgress }: SavedData, day: Day, slot: number, today: Day) {
   if (day > today || sessionInProgress?.day === day) return false;
-  return !sessions[day] || !hasResults(sessions[day]);
+  const session = sessionIn(sessions, day, slot);
+  return !session || !hasResults(session);
 }
 
 /** A planned Exercise as if it went exactly to plan. */

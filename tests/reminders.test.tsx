@@ -467,9 +467,11 @@ test('an update from the version before reminders turns both on, at seven, and k
   const { phone } = await open({}, { stored: JSON.stringify(stored) });
   await openTab('Settings');
   await choose('radio', 'Kilograms');
+  const { workouts, repeatingItems, usualTimes, ...others } = stored;
   expect(saved(phone)).toEqual({
-    ...stored,
-    version: 13,
+    ...others,
+    version: 14,
+    plans: [{ workouts, repeatingItems, usualTimes }],
     settings: {
       units: { distance: 'miles', weight: 'kilograms' },
       weekStart: 1,

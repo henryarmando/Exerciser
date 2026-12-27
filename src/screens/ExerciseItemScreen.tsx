@@ -26,7 +26,7 @@ const removeLabels: Record<Days, string> = {
 /** Sets the Target of an Exercise being added to a day, or changes or removes one already there. */
 export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps<Screens, 'ExerciseItem'>) {
   const { params } = route;
-  const { workout, isOver, repeatOf, addExercise, changeExercise, remove } = usePlan(params.day);
+  const { workout, isOver, repeatOf, addExercise, changeExercise, remove } = usePlan(params.day, params.slot);
   const { find } = useExercises();
   const { settings } = useSettings();
   const { amountFrom, textsFor } = useAmounts();

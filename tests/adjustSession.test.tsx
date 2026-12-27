@@ -1,13 +1,13 @@
-import { screen } from '@testing-library/react-native';
+import { screen, within } from '@testing-library/react-native';
 
 import { fakePhone } from './fakePhone';
-import { doAction, drag, openApp, pressBack, tap, type, wait } from './openApp';
+import { doAction, drag, openApp, openTab, pressBack, tap, type, wait } from './openApp';
 import { topOf, workout } from './planning';
 import { exercise, isDoing, passTime, planned, PLANK, PUSH_UPS, rest, RUN, saved, shows, start } from './sessions';
 
 const DAY = '2026-12-24';
 type Phone = Parameters<typeof saved>[0];
-const session = (phone: Phone) => saved(phone).sessions[DAY];
+const session = (phone: Phone) => saved(phone).sessions[DAY]?.[0];
 const progress = (phone: Phone) => saved(phone).sessionInProgress;
 const isMissing = (name: string) => expect(screen.queryByRole('button', { name })).toBeNull();
 const hears = (phone: Phone, time: string) => phone.heard.filter((sound) => sound.startsWith(time));
@@ -243,9 +243,10 @@ describe('Reordering', () => {
     expect(results).toEqual(['Push-ups, 10 reps', 'TRX rows, Not done', 'Run, Not done', 'Plank, Not done']);
     await passTime(phone, 1);
     await tap('Done');
-    expect(workout()).toEqual([
-      'Push-ups, 10 reps, 1 set', 'Rest for 30 seconds, after Push-ups', 'Plank, 1 minute, 1 set',
-      'Rest for 45 seconds, after Plank', 'Run, 1 mile, 1 set', 'Add rest after Run', 'TRX rows, 8 reps, 3 sets',
+    await openTab('Calendar');
+    await tap('Thursday 24 December, today, ended early');
+    expect(within(screen.getByLabelText('Workout')).getAllByLabelText(/set/).map((row) => row.props.accessibilityLabel)).toEqual([
+      'Push-ups, 10 reps, 1 set', 'Plank, 1 minute, 1 set', 'Run, 1 mile, 1 set', 'TRX rows, 8 reps, 3 sets',
     ]);
   });
 
@@ -526,12 +527,13 @@ describe('An update of the app', () => {
     await openApp(phone);
     await tap('Carry on');
     expect(saved(phone)).toMatchObject({
-      version: 13,
+      version: 14,
       sessions: {
-        [DAY]: { day: DAY, startedAt: began, duration: 63, endedEarly: null, items: [{ ...push, skipped: false }] },
+        [DAY]: [{ day: DAY, slot: 0, startedAt: began, duration: 63, endedEarly: null, items: [{ ...push, skipped: false }] }],
       },
       sessionInProgress: {
         ...inProgress,
+        slot: 0,
         pausedAt: began + 13000,
         items: [{ ...push, skipped: false }, { id: 9, kind: 'rest', seconds: 30, skipped: false }],
       },

@@ -15,7 +15,7 @@ import { TimeFields, WHAT_A_TIME_NEEDS } from './TimeFields';
 
 /** Gives a day's Workout a set time, or leaves it as Any Time. */
 export function WorkoutTimeScreen({ route, navigation }: NativeStackScreenProps<Screens, 'WorkoutTime'>) {
-  const { workout, isOver, hasRepeating, setTime } = usePlan(route.params.day);
+  const { workout, isOver, hasRepeating, setTime } = usePlan(route.params.day, route.params.slot);
   const { settings } = useSettings();
   const { notifications } = usePhone();
   const [isSet, setIsSet] = useState(Boolean(workout?.time));

@@ -13,7 +13,7 @@ import { useAppearance } from '../phone/PhoneContext';
 import type { Target } from '../plan/workout';
 import {
   isDistanceMissing, latestExercise, partAfter, reorderable, secondsLeft,
-  type Part, type SessionExercise, type SessionInProgress,
+  sessionIn, type Part, type SessionExercise, type SessionInProgress,
 } from '../session/session';
 import { useRun, useSession, useSessionTime } from '../session/SessionContext';
 import { distanceNote } from '../session/useResultInWords';
@@ -27,9 +27,9 @@ export function SessionScreen({ route, navigation }: NativeStackScreenProps<Scre
   const { data } = useSavedData();
   const { timer } = useColors();
   const { darkMode } = useAppearance();
-  const { day } = route.params;
-  const done = data.sessions[day];
-  const correct = (item: SessionExercise) => navigation.navigate('CorrectResult', { day, itemId: item.id });
+  const { day, slot } = route.params;
+  const done = sessionIn(data.sessions, day, slot);
+  const correct = (item: SessionExercise) => navigation.navigate('CorrectResult', { day, slot, itemId: item.id });
 
   return (
     <View style={[styles.fill, { backgroundColor: timer.ground }]}>

@@ -13,8 +13,8 @@ import { WhichDays } from './WhichDays';
 
 /** Changes or deletes a Rest in a day's Workout. */
 export function RestScreen({ route, navigation }: NativeStackScreenProps<Screens, 'Rest'>) {
-  const { day, itemId } = route.params;
-  const { workout, isOver, isRepeatingRest, changeRest, remove } = usePlan(day);
+  const { day, slot, itemId } = route.params;
+  const { workout, isOver, isRepeatingRest, changeRest, remove } = usePlan(day, slot);
   const { amountFrom, textsFor } = useAmounts();
   // Kept as it was, so the form doesn't change while it closes after deleting
   const [original] = useState(

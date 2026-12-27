@@ -56,6 +56,15 @@ async function setGoal(every: 'Week' | 'Month' | 'Year', amounts: Record<string,
   await tap('Save');
 }
 
+/** From the Goals tab. */
+async function addGoal(name: string, every: 'Week' | 'Month' | 'Year', amounts: Record<string, string>) {
+  await tap('Add goal');
+  await tap(name);
+  await choose('radio', every);
+  for (const [field, text] of Object.entries(amounts)) await type(field, text);
+  await tap('Save');
+}
+
 const isButton = (name: string) => expect(screen.getByRole('button', { name })).toBeVisible();
 const says = (label: string) => expect(screen.getByLabelText(label)).toBeVisible();
 const saysNot = (label: string | RegExp) => expect(screen.queryByLabelText(label)).toBeNull();
@@ -258,6 +267,81 @@ describe('Reports', () => {
   });
 });
 
+describe('The Goals tab', () => {
+  const goals = () => screen.queryAllByRole('button', { name: / of / }).map((goal) => goal.props.accessibilityLabel);
+
+  test('lists every Goal by when it starts again, where each is added, changed and deleted', async () => {
+    await open(THIS_WEEK);
+    await openTab('Goals');
+    shows('No goals yet');
+    await addGoal('Run', 'Week', { Miles: '5' });
+    await addGoal('Push-ups', 'Month', { 'Number of reps': '200' });
+    await addGoal('Push-ups', 'Week', { 'Number of reps': '50' });
+    expect(goals()).toEqual([
+      'Push-ups, 52 of 50 reps, reached, with 2 reps more', 'Run, 0 of 5 miles, 5 miles to go',
+      'Push-ups, 57 of 200 reps, 143 reps to go',
+    ]);
+    shows('1 of 3 reached');
+    shows('This week');
+    shows('4 days left'); // Thursday to Sunday
+    shows('This month');
+    expect(screen.queryByText('This year')).toBeNull();
+
+    await tap('Run, 0 of 5 miles, 5 miles to go');
+    await type('Miles', '6');
+    await tap('Save');
+    await tap('Run, 0 of 6 miles, 6 miles to go');
+    await tap('Delete goal');
+    expect(goals()).toEqual([
+      'Push-ups, 52 of 50 reps, reached, with 2 reps more', 'Push-ups, 57 of 200 reps, 143 reps to go',
+    ]);
+  });
+});
+
+describe('Goals in the calendar', () => {
+  const summary = () => screen.queryByRole('header', { name: 'Goals' });
+
+  test('the day one was reached is marked, and says which, and the month sums them up', async () => {
+    const { phone } = await open({ ...THIS_WEEK, ...session('2026-12-23', 1, { reps: 10 }) });
+    await openTab('Calendar');
+    saysNot(/goal reached/);
+    expect(summary()).toBeNull();
+    await openTab('Goals');
+    await addGoal('Push-ups', 'Week', { 'Number of reps': '60' });
+    await addGoal('Push-ups', 'Month', { 'Number of reps': '200' });
+    await openTab('Calendar');
+    isButton('Monday 21 December, completed'); // 52 of 60
+    isButton('Push-ups, 62 of 60 reps this week, reached');
+    isButton('Push-ups, 67 of 200 reps this month');
+    await tap('Wednesday 23 December, completed, goal reached');
+    shows('Goal reached: Push-ups, 60 reps in a week');
+    await tap('Back');
+    await tap('Next month');
+    expect(summary()).toBeNull();
+
+    await moveTo(phone, '2027-01-14T09:00');
+    await tap('Previous month');
+    isButton('Push-ups, Met in 1 of 1 week, reached');
+    isButton('Push-ups, 67 of 200 reps in the month');
+    await tap('Push-ups, 67 of 200 reps in the month');
+    expect(screen.getByRole('tab', { name: 'Goals' })).toBeSelected();
+  });
+
+  test('correcting what was done moves the mark', async () => {
+    await open(THIS_WEEK);
+    await openTab('Goals');
+    await addGoal('Push-ups', 'Week', { 'Number of reps': '50' });
+    await openTab('Calendar');
+    await tap('Monday 21 December, completed, goal reached');
+    await tap('Push-ups, 30, 22 reps');
+    await type('Set 2, number of reps', '10');
+    await tap('Save');
+    showsNot(/^Goal reached: /);
+    await tap('Back');
+    isButton('Monday 21 December, completed');
+  });
+});
+
 describe('Past periods', () => {
   /** A weekly Goal of 50 set on Thursday the 24th, looked at some weeks later. */
   async function weeksLater() {
@@ -339,7 +423,8 @@ describe('Past periods', () => {
     await tap('Previous month');
     await tap('Wednesday 30 December, completed');
     await correctTo('50', 'Push-ups, 20 reps');
-    showsNot(/^Goal reached/); // Long ago, so it is only put right
+    showsNot('Goal reached'); // Long ago, so it isn't celebrated, only put right
+    shows('Goal reached: Push-ups, 50 reps in a week');
     await tap('Back');
     await openPage('Push-ups');
     expect(past()[1]).toBe('28 December 2026 to 3 January 2027, 50 of 50 reps, met');
@@ -597,9 +682,12 @@ test('an update from the version before Goals keeps everything and can set them'
   await openPage('Push-ups');
   await setGoal('Week', { 'Number of reps': '20' });
   isButton('Weekly, 12 of 20 reps, 8 reps to go');
+  const { workouts, repeatingItems, usualTimes, ...others } = before as any;
   expect(saved(phone)).toEqual({
-    ...before,
-    version: 13,
+    ...others,
+    version: 14,
+    plans: [{ workouts, repeatingItems, usualTimes }],
+    sessions: { '2026-12-20': [{ ...before.sessions['2026-12-20'], slot: 0 }] },
     settings: { ...before.settings, reminders: { workout: true, evening: true, eveningTime: '19:00' } },
     goals: [{ exerciseId: 1, every: 'week', type: 'reps', from: '2026-12-24', amount: 20, celebratedOn: null }],
   });

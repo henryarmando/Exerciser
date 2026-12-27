@@ -104,7 +104,7 @@ function Holding({ title, children }: { title: string; children: ReactNode }) {
 
 /** How much there is, so that the user can tell one from the other. */
 export function Contents({ data: { sessions, exercises } }: { data: SavedData }) {
-  const days = Object.values(sessions).filter(hasResults).map(({ day }) => day).sort();
+  const days = Object.values(sessions).flat().filter(hasResults).map(({ day }) => day).sort();
   const last = days.at(-1);
   return (
     <>

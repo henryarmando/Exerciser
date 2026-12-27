@@ -446,7 +446,7 @@ describe('Planning', () => {
   test('GPS is on at first for Cardio only, can be switched for each item, and means nothing for reps', async () => {
     const phone = fakePhone();
     await openApp(phone);
-    const plannedGps = () => saved(phone).workouts[DAY].items.flatMap(({ gps }: { gps?: boolean }) => gps ?? []);
+    const plannedGps = () => saved(phone).plans[0].workouts[DAY].items.flatMap(({ gps }: { gps?: boolean }) => gps ?? []);
     await add('Run', { Miles: '1' }, 'Distance');
     await add('Run', { Minutes: '20' }, 'Time');
     await add('Plank', { Minutes: '1' });
@@ -500,11 +500,11 @@ describe('Planning', () => {
     await tap('Resume');
     await passTime(phone, 1);
     await tap('Complete exercise');
-    const { version, workouts, sessions } = saved(phone);
-    expect(version).toBe(13);
-    expect(workouts[DAY].items.map(({ gps }: { gps?: boolean }) => gps)).toEqual([true, undefined, false, false]);
-    expect(sessions['2026-12-23'].items[0].gps).toBe(false);
-    expect(sessions[DAY].items[0].result.sets).toEqual([{ distance: 1609.344 }]);
+    const { version, plans, sessions } = saved(phone);
+    expect(version).toBe(14);
+    expect(plans[0].workouts[DAY].items.map(({ gps }: { gps?: boolean }) => gps)).toEqual([true, undefined, false, false]);
+    expect(sessions['2026-12-23'][0].items[0].gps).toBe(false);
+    expect(sessions[DAY][0].items[0].result.sets).toEqual([{ distance: 1609.344 }]);
   });
 });
 

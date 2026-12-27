@@ -15,6 +15,12 @@ const drawings = {
       <Path d="M10 8.7l5.2 3.3-5.2 3.3z" />
     </>
   ),
+  goals: (
+    <>
+      <Path d="M6 4.5h12.5l-3.2 4.3 3.2 4.2H6" />
+      <Path d="M6 21V4.5" />
+    </>
+  ),
   reports: <Path d="M5 19v-6M12 19V5M19 19v-9" />,
   previous: <Path d="M14.5 6l-6 6 6 6" />,
   down: <Path d="M5 9l7 7 7-7" />,

@@ -1,4 +1,3 @@
-import type { SavedData } from '../data/savedData';
 import { weekdayOf, type Day } from './day';
 import { changedFrom, endedBefore, endedOn, partOn, type Every, type PartChanges, type PlannedExercise, type RepeatingItem } from './repeat';
 import { same } from './same';
@@ -6,12 +5,40 @@ import type { TimeOfDay } from './timeOfDay';
 import { outlineOf, tidy, type ExerciseItem, type Workout, type WorkoutItem } from './workout';
 
 /**
- * The whole plan. A day is worked out from what Repeats, unless it was changed by hand or has items
+ * What is planned for one of the Workouts of each day. A day can have several, and each has a plan
+ * like this, in which it is the only one. A day is worked out from what Repeats, unless it was changed by hand or has items
  * of its own. Then its Workout is stored in `workouts`, whole, with copies of the repeating items.
  *
  * Every change here is for one day, or for that day and later ones. Days before it stay the same.
  */
-export type Plan = Pick<SavedData, 'workouts' | 'repeatingItems' | 'usualTimes' | 'nextItemId'>;
+export interface WorkoutPlan {
+  workouts: Record<Day, Workout>;
+  repeatingItems: RepeatingItem[];
+  usualTimes: UsualTime[];
+}
+
+/** With the id for the next item, which all plans share. */
+export type Plan = WorkoutPlan & { nextItemId: number };
+
+export interface Plans {
+  /** By slot. */
+  plans: WorkoutPlan[];
+  nextItemId: number;
+}
+
+const EMPTY: WorkoutPlan = { workouts: {}, repeatingItems: [], usualTimes: [] };
+
+/** The plan in one slot. One that was never used is empty. */
+export const planIn = ({ plans }: Pick<Plans, 'plans'>, slot: number): WorkoutPlan => plans[slot] ?? EMPTY;
+
+/** Puts a changed plan back in its slot. */
+export function withPlan({ plans }: Plans, slot: number, { nextItemId, ...changed }: Plan): Plans {
+  const { workouts, repeatingItems, usualTimes } = changed;
+  const all = Array.from({ length: Math.max(plans.length, slot + 1) }, (_, index) =>
+    index === slot ? { workouts, repeatingItems, usualTimes } : planIn({ plans }, index),
+  );
+  return { plans: all, nextItemId };
+}
 
 /** The set time of days on which something Repeats. The last one in the list for a day counts. */
 export interface UsualTime {
@@ -23,16 +50,16 @@ export interface UsualTime {
 }
 
 /** The one way to look up what is planned for a day. Undefined if nothing is. */
-export function workoutOn(plan: Plan, day: Day): Workout | undefined {
+export function workoutOn(plan: WorkoutPlan, day: Day): Workout | undefined {
   const workout = listOn(plan, day);
   return workout.items.length > 0 ? workout : undefined;
 }
 
 /** As `workoutOn`, but a day with nothing planned has an empty Workout. */
-export const listOn = (plan: Plan, day: Day): Workout => plan.workouts[day] ?? usualOn(plan, day);
+export const listOn = (plan: WorkoutPlan, day: Day): Workout => plan.workouts[day] ?? usualOn(plan, day);
 
 /** What Repeats on a day, in order. */
-function repeatingOn({ repeatingItems }: Plan, day: Day) {
+function repeatingOn({ repeatingItems }: WorkoutPlan, day: Day) {
   return repeatingItems
     .flatMap((item) => {
       const part = partOn(item, day);
@@ -48,7 +75,7 @@ const restOf = (id: number, seconds: number | null): WorkoutItem[] =>
   seconds === null ? [] : [{ id, kind: 'rest', seconds }];
 
 /** What a day is if nobody changes it by hand. */
-function usualOn(plan: Plan, day: Day): Workout {
+function usualOn(plan: WorkoutPlan, day: Day): Workout {
   const repeating = repeatingOn(plan, day);
   if (repeating.length === 0) return { time: null, items: [] };
   const weekday = weekdayOf(day);
@@ -159,8 +186,15 @@ export function setUsualTime(plan: Plan, day: Day, which: 'weekday' | 'all', tim
   return followed(before, { ...before, usualTimes: [...others, { from: day, weekday, time }] }, day);
 }
 
-/** Takes an Exercise out of the plan from one day on. Earlier days keep it. */
-export function withoutExercise(plan: Plan, exerciseId: number, from: Day): Plan {
+/** Takes an Exercise out of every plan from one day on. Earlier days keep it. */
+export const withoutExercise = (all: Plans, exerciseId: number, from: Day): Plans =>
+  all.plans.reduce<Plans>(
+    (kept, plan, slot) =>
+      withPlan(kept, slot, withoutExerciseIn({ ...plan, nextItemId: kept.nextItemId }, exerciseId, from)),
+    { plans: all.plans, nextItemId: all.nextItemId },
+  );
+
+function withoutExerciseIn(plan: Plan, exerciseId: number, from: Day): Plan {
   const repeatingItems = plan.repeatingItems.flatMap(
     (item) => (item.parts[0].planned.exerciseId === exerciseId ? endedBefore(item, from) : item) ?? [],
   );

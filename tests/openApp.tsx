@@ -15,7 +15,11 @@ const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
 
 export const tap = (name: string) => user.press(screen.getByRole('button', { name }));
 export const choose = (role: 'radio' | 'checkbox' | 'switch', name: string) => user.press(screen.getByRole(role, { name }));
-export const openTab = (name: string) => user.press(screen.getByRole('tab', { name }));
+/** Settings has no tab of its own. It opens from Today. */
+export async function openTab(name: string) {
+  await user.press(screen.getByRole('tab', { name: name === 'Settings' ? 'Today' : name }));
+  if (name === 'Settings') await tap(name);
+}
 
 /** Presses the phone's own Back button. */
 export const pressBack = () => act(async () => void DeviceEventEmitter.emit('hardwareBackPress'));

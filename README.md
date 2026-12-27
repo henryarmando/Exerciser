@@ -17,11 +17,12 @@ If Android says "There was a problem parsing the package", the download was prob
 
 ## A short tour
 
-- **Today** is where the app opens. Tap "Add exercise", choose one and set how much of it to do. Drag exercises and rests by their handles to change the order. "Set a time" adds a reminder. "Start workout" guides you through it: timers run by themselves, also with the phone locked, and your music only gets quieter for the beeps.
-- **Calendar** shows which days are planned, completed, ended early or missed. Tap a day to plan it, to see what you did, or to log something you did without the app.
-- **Exercises** is your library. It starts with 25 common ones, and you can change, add or delete any. "Goals and progress" in an exercise sets weekly, monthly and yearly goals.
+- **Today** is where the app opens. Tap "Add exercise", choose one and set how much of it to do. Drag exercises and rests by their handles to change the order. "Set a time" adds a reminder. "Add another workout" plans a second one for the same day. "Start workout" guides you through it: timers run by themselves, also with the phone locked, and your music only gets quieter for the beeps.
+- **Calendar** shows which days are planned, completed, ended early or missed. Tap a day to plan it, to see what you did, or to log something you did without the app. A small flag marks the days on which you reached a goal, and your goals are summed up under the month.
+- **Exercises** is your library. It starts with 25 common ones, and you can change, add or delete any. "Goals and progress" in an exercise shows how it is going.
+- **Goals** lists your weekly, monthly and yearly goals and how far you are. Add, change and delete them here.
 - **Reports** has your streak, workout time and totals for a day, week, month or year. Tap an exercise there for its charts and personal bests.
-- **Settings** has miles or kilometres, pounds or kilograms, rests, the streak rule, reminders and backups.
+- **Settings**, the button with two sliders at the top right of Today, has miles or kilometres, pounds or kilograms, rests, the streak rule, reminders and backups.
 
 For runs and walks outdoors, the phone measures the distance with GPS. Android asks for your location when you start one. Everything else works without it.
 
@@ -46,7 +47,7 @@ npm run preview      # the app in a browser, for looking at screens
 - `src/reminders` works out every reminder of the next 90 days from the plan and the Streak. The phone only holds them, in `Reminders.kt`.
 - `src/session` is doing a Workout. `session.ts` is what a Session is and how it moves on, as plain data and functions. `sessionRunner.ts` carries it out on the phone. Timers are here too, and measuring a run with GPS: `distance.ts` turns readings into metres, and `runMeter.ts` listens for them only during a run and the part right before it, which gives GPS time to find the user.
 - `src/exercises` is the library of Exercises, and the ones it starts with.
-- `src/plan` is the Workout of each day: its items, their order, its time and how long it takes. `repeat.ts` is one item that Repeats, and `plan.ts` works out any day from those and from what was changed by hand.
+- `src/plan` is the Workouts of each day, which are kept in slots (see `docs/adr/0003`): its items, their order, its time and how long it takes. `repeat.ts` is one item that Repeats, and `plan.ts` works out any day from those and from what was changed by hand.
 - `src/amounts` turns stored amounts into words, and typed ones into stored amounts. `src/text.ts` has the plurals and capitals that all words share.
 - `src/calendar` decides what state each day is in, and draws the month.
 - `src/streak` works out the Streak from history, under the Streak Rule in force on each day.

@@ -13,8 +13,9 @@ export function useHistory(today: Day): Session[] {
   return useMemo(
     () =>
       Object.values(sessions)
+        .flat()
         .filter((session) => session.day <= today && (hasResults(session) || session.endedEarly !== null))
-        .sort((a, b) => (a.day < b.day ? -1 : 1)),
+        .sort((a, b) => (a.day === b.day ? a.slot - b.slot : a.day < b.day ? -1 : 1)),
     [sessions, today],
   );
 }

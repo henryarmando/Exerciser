@@ -60,7 +60,7 @@ export function setsByCategory(sessions: Session[]): { category: Category; sets:
   return [...all].map(([category, sets]) => ({ category, sets })).sort((a, b) => b.sets - a.sets);
 }
 
-/** Those that make their day a Workout Day. */
+/** Those with a finished Exercise. A day can have several. */
 export const workoutsDone = (sessions: Session[]) => sessions.filter(hasFinishedExercise).length;
 
 /** In seconds, Rests included and pauses not. A Session in which nothing was done adds nothing. */

@@ -9,7 +9,7 @@ import type { TrackingType } from '../exercises/exercise';
 import { Button } from '../look/Button';
 import { AmountFields, FormScreen } from '../look/Form';
 import { Words } from '../look/Words';
-import type { SessionExercise } from '../session/session';
+import { sessionIn, type SessionExercise } from '../session/session';
 import { useSession } from '../session/SessionContext';
 import { useNowInWords } from '../session/useNowInWords';
 
@@ -23,15 +23,15 @@ function measuresOf({ target, gps, result }: SessionExercise): TrackingType[] {
 
 /** Corrects what was done of one Exercise. A Session in progress goes on meanwhile. */
 export function CorrectResultScreen({ route, navigation }: NativeStackScreenProps<Screens, 'CorrectResult'>) {
-  const { day, itemId } = route.params;
+  const { day, slot, itemId } = route.params;
   const { session, correct } = useSession();
   const { data } = useSavedData();
   const { amountFrom, textsFor } = useAmounts();
   const nowInWords = useNowInWords();
-  const isCurrent = session?.day === day;
+  const isCurrent = session?.day === day && session.slot === slot;
   // Kept as it was, so a Set that is done meanwhile doesn't change the form
   const [exercise] = useState(() =>
-    (isCurrent ? session : data.sessions[day]).items.find((item): item is SessionExercise => item.id === itemId)!,
+    (isCurrent ? session : sessionIn(data.sessions, day, slot)!).items.find((item): item is SessionExercise => item.id === itemId)!,
   );
   const { name, target, result } = exercise;
   const measures = measuresOf(exercise);
@@ -62,7 +62,7 @@ export function CorrectResultScreen({ route, navigation }: NativeStackScreenProp
       });
       return amounts.length === 0 ? [] : [Object.fromEntries(amounts)];
     });
-    correct(day, itemId, {
+    correct(day, slot, itemId, {
       sets: entered,
       replaces: result.sets.length,
       weight: amountFrom('weight', weight, result.weight),

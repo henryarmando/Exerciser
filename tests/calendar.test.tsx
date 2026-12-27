@@ -312,7 +312,7 @@ describe('Opening a day', () => {
     shows('Completed');
     await tap('Back');
     expect(days()[20]).toBe('Monday 21 December, completed');
-    expect(saved(phone).workouts['2026-12-21']).toEqual(PLAN);
+    expect(saved(phone).plans[0].workouts['2026-12-21']).toEqual(PLAN);
   });
 
   test('a Missed day shows its plan, which can only be read', async () => {
@@ -341,16 +341,17 @@ describe('Opening a day', () => {
     shows('1 January 2027');
   });
 
-  test('changing the plan afterwards does not change what the Session was planned to take', async () => {
+  test('planning more afterwards does not change what the Session was planned to take', async () => {
     await openCalendar({
       workouts: { '2026-12-24': { time: null, items: [PUSH_UPS] } },
       sessions: [session('2026-12-24', [pushUps(10)])],
     });
     await tap('Thursday 24 December, today, completed');
+    // Its plan is over with it, and what is added goes into another Workout
+    await tap('Add another workout');
     await add('Plank', { Minutes: '20' });
-    expect(workout()).toEqual([
-      'Push-ups, 10 reps, 1 set', 'Rest for 60 seconds, after Push-ups', 'Plank, 20 minutes, 1 set',
-    ]);
+    expect(workout()).toEqual(['Plank, 20 minutes, 1 set']);
+    await choose('radio', 'Workout 1, completed');
     expect(screen.getByLabelText('Planned duration, about 1 minute')).toBeVisible();
   });
 });

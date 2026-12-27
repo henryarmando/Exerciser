@@ -30,8 +30,7 @@ export const streakHistoryOf = (data: From): StreakHistory => ({
 
 /** A Session still going on counts from its first finished Exercise, which matters if it runs past midnight. */
 function isWorkoutDay({ sessions, sessionInProgress }: From, day: Day) {
-  const done = sessions[day];
-  if (done && hasFinishedExercise(done)) return true;
+  if (sessions[day]?.some(hasFinishedExercise)) return true;
   return sessionInProgress?.day === day && hasFinishedExercise(sessionInProgress);
 }
 

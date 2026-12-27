@@ -91,8 +91,9 @@ describe('Logging a day that is over', () => {
     isLabelled('Ready for a new streak. Finish an exercise today to start one.'); // Two days off since
 
     expect(saved(phone).sessions).toEqual({
-      '2026-12-21': {
+      '2026-12-21': [{
         day: '2026-12-21',
+        slot: 0,
         startedAt: null,
         duration: 300,
         endedEarly: null,
@@ -104,9 +105,9 @@ describe('Logging a day that is over', () => {
             result: { sets: [{ time: 60 }, { time: 60 }], weight: null },
           },
         ],
-      },
+      }],
     });
-    expect(saved(phone).workouts).toEqual({ '2026-12-21': PLAN });
+    expect(saved(phone).plans[0].workouts).toEqual({ '2026-12-21': PLAN });
   });
 
   test('Results, duration and exercises can differ from the plan', async () => {
@@ -146,7 +147,7 @@ describe('Logging a day that is over', () => {
     expect(button('Plank, 3 minutes 30 seconds')).toBeVisible();
     isLabelled('Actual duration, 14 minutes 20 seconds');
     const { sessions, nextItemId } = saved(phone);
-    expect(sessions['2026-12-21'].items.map((item: any) => [item.id, item.target.type, item.target.amount, item.target.sets])).toEqual([
+    expect(sessions['2026-12-21'][0].items.map((item: any) => [item.id, item.target.type, item.target.amount, item.target.sets])).toEqual([
       [1, 'reps', 10, 1], // Still what was planned
       [50, 'time', 210, 1],
     ]);
@@ -291,7 +292,7 @@ describe('Which days can be logged', () => {
     await tap('Log by hand');
     await tap('Save');
     shows('Completed');
-    expect(saved(phone).sessions['2026-12-21'].endedEarly).toBeNull();
+    expect(saved(phone).sessions['2026-12-21'][0].endedEarly).toBeNull();
     await tap('Back');
     await tap('Tuesday 22 December, completed');
     expect(button('Log by hand')).toBeNull();
@@ -348,7 +349,7 @@ describe('A Hand-Logged Session', () => {
     expect(button('Push-ups, 11 reps')).toBeVisible();
     expect(button('Plank, 1 minute, 1 minute 30 seconds')).toBeVisible();
     isLabelled('Actual duration, 9 minutes');
-    expect(saved(phone).sessions['2026-12-21'].items.map((item: any) => item.name)).toEqual(['Push-ups', 'Plank']);
+    expect(saved(phone).sessions['2026-12-21'][0].items.map((item: any) => item.name)).toEqual(['Push-ups', 'Plank']);
     // Its rows lead to the same form
     await tap('Push-ups, 11 reps');
     expect(button('Delete session')).toBeVisible();
@@ -466,7 +467,7 @@ describe('Leaving the form', () => {
     shows('Completed');
     expect(within(screen.getByLabelText('Workout')).queryAllByRole('button')).toEqual([]);
     expect(Object.keys(saved(phone).sessions)).toEqual(['2026-12-24']);
-    expect(saved(phone).sessions['2026-12-24'].items).toHaveLength(3);
+    expect(saved(phone).sessions['2026-12-24'][0].items).toHaveLength(3);
   });
 });
 
@@ -477,9 +478,10 @@ test('Sessions from the version before are kept, as done with the app', async ()
   await tap('Push-ups, 10 reps');
   await type('Number of reps', '9');
   await tap('Save');
-  expect(saved(phone).version).toBe(13);
-  expect(saved(phone).sessions['2026-12-22']).toEqual({
+  expect(saved(phone).version).toBe(14);
+  expect(saved(phone).sessions['2026-12-22'][0]).toEqual({
     ...session('2026-12-22', [pushUps(9)]),
+    slot: 0,
     handLogged: false,
   });
 });

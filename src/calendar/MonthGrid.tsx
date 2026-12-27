@@ -1,25 +1,28 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useSavedData } from '../data/SavedDataContext';
+import { GoalFlag } from '../goals/GoalFlag';
 import { useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import { dateOf, dayInWords, weeksOf, type Day, type Month } from '../plan/day';
 import { DayMark } from './DayMark';
-import { dayStateOf, dayStates, type DayState } from './dayState';
+import { dayStateOf, dayStates, slotsOn, type DayState } from './dayState';
 import { Weekdays } from './Weekdays';
 
 interface MonthGridProps {
   month: Month;
   today: Day;
+  /** The days on which a Goal was reached. */
+  reached: ReadonlySet<Day>;
   onOpen(day: Day): void;
 }
 
 /** A month's days in weeks, each with its mark, and what the marks mean. */
-export function MonthGrid({ month, today, onOpen }: MonthGridProps) {
+export function MonthGrid({ month, today, reached, onOpen }: MonthGridProps) {
   const { data } = useSavedData();
   const { weekStart } = data.settings;
   const weeks = weeksOf(month, weekStart).map((week) =>
-    week.map((day) => day && { day, state: dayStateOf(data, day, today) }),
+    week.map((day) => day && { day, state: dayStateOf(data, day, today), workouts: slotsOn(data, day).length, isGoalReached: reached.has(day) }),
   );
   const shown = weeks.flat().flatMap((each) => (each ? [each.state] : []));
 
@@ -39,7 +42,7 @@ export function MonthGrid({ month, today, onOpen }: MonthGridProps) {
           </View>
         ))}
       </View>
-      <Legend shown={shown} />
+      <Legend shown={shown} hasGoals={reached.size > 0} />
     </>
   );
 }
@@ -47,16 +50,19 @@ export function MonthGrid({ month, today, onOpen }: MonthGridProps) {
 interface DayCellProps {
   day: Day;
   state: DayState;
+  /** How many there are. */
+  workouts: number;
+  isGoalReached: boolean;
   isToday: boolean;
   onPress(): void;
 }
 
-function DayCell({ day, state, isToday, onPress }: DayCellProps) {
+function DayCell({ day, state, workouts, isGoalReached, isToday, onPress }: DayCellProps) {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${dayInWords(day)}, ${isToday ? 'today, ' : ''}${dayStates[state].toLowerCase()}`}
+      accessibilityLabel={`${dayInWords(day)}, ${isToday ? 'today, ' : ''}${dayStates[state].toLowerCase()}${workouts > 1 ? `, ${workouts} workouts` : ''}${isGoalReached ? ', goal reached' : ''}`}
       onPress={onPress}
       style={({ pressed }) => [styles.day, pressed && { opacity: 0.6 }]}
     >
@@ -65,7 +71,14 @@ function DayCell({ day, state, isToday, onPress }: DayCellProps) {
           {dateOf(day)}
         </Words>
       </View>
-      <DayMark state={state} size={24} />
+      <View>
+        <DayMark state={state} size={24} />
+        {isGoalReached && (
+          <View style={styles.flag}>
+            <GoalFlag isReached size={16} />
+          </View>
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -73,7 +86,7 @@ function DayCell({ day, state, isToday, onPress }: DayCellProps) {
 const ALWAYS: DayState[] = ['completed', 'planned', 'endedEarly', 'missed'];
 const RARE: DayState[] = ['inProgress', 'nothingFinished'];
 
-function Legend({ shown }: { shown: DayState[] }) {
+function Legend({ shown, hasGoals }: { shown: DayState[]; hasGoals: boolean }) {
   return (
     <View accessibilityLabel="What the marks mean" style={styles.legend}>
       {[...ALWAYS, ...RARE.filter((state) => shown.includes(state))].map((state) => (
@@ -82,6 +95,12 @@ function Legend({ shown }: { shown: DayState[] }) {
           <Words size={16}>{dayStates[state]}</Words>
         </View>
       ))}
+      {hasGoals && (
+        <View style={styles.meaning}>
+          <GoalFlag isReached size={22} />
+          <Words size={16}>Goal reached</Words>
+        </View>
+      )}
     </View>
   );
 }
@@ -93,6 +112,8 @@ const styles = StyleSheet.create({
   empty: { flex: 1 },
   day: { flex: 1, minHeight: 64, alignItems: 'center', gap: 2, paddingTop: 2, paddingBottom: 6 },
   number: { minWidth: 32, minHeight: 32, borderRadius: 24, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
+  // Beside the mark, where there is always room, so that neither covers the other
+  flag: { position: 'absolute', left: 21, top: -7 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22, rowGap: 10, marginTop: 14 },
   meaning: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

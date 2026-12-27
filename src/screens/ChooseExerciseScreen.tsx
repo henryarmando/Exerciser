@@ -12,9 +12,9 @@ import { ExerciseList } from './ExerciseList';
 
 /** The first step of adding an Exercise to a day's Workout, or to a Session being logged by hand. */
 export function ChooseExerciseScreen({ route, navigation }: NativeStackScreenProps<Screens, 'ChooseExercise'>) {
-  const { day, logAs } = route.params;
+  const { day, slot, logAs } = route.params;
   const { exercises } = useExercises();
-  const { isOver } = usePlan(day);
+  const { isOver } = usePlan(day, slot);
   const isLogging = logAs !== undefined;
   if (isOver && !isLogging) return <DayOver onClose={navigation.goBack} />;
   return (
@@ -37,8 +37,8 @@ export function ChooseExerciseScreen({ route, navigation }: NativeStackScreenPro
         hint={isLogging ? 'Enters how much of it you did' : 'Sets how much of it to do'}
         onPress={({ id }) =>
           isLogging
-            ? navigation.navigate('HandLogItem', { day, exerciseId: id, id: logAs })
-            : navigation.navigate('ExerciseItem', { day, exerciseId: id })
+            ? navigation.navigate('HandLogItem', { day, slot, exerciseId: id, id: logAs })
+            : navigation.navigate('ExerciseItem', { day, slot, exerciseId: id })
         }
       />
     </FormScreen>

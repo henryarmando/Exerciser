@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Segments } from '../look/Segments';
 import { useColors } from '../look/theme';
 import { Turn } from '../look/Turn';
 import { Words } from '../look/Words';
@@ -24,29 +25,11 @@ export function PeriodPicker({ shown, today, oldest, kinds = PERIOD_KINDS }: Per
   const { period, isNow, changeKind, goBack, goForward } = shown;
   return (
     <>
-      <View accessibilityRole="radiogroup" style={[styles.kinds, { backgroundColor: colors.softGround }]}>
-        {kinds.map((kind) => {
-          const isChosen = kind === period.kind;
-          return (
-            <Pressable
-              key={kind}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: isChosen }}
-              onPress={() => changeKind(kind)}
-              style={[styles.kind, isChosen && { backgroundColor: colors.text }]}
-            >
-              <Words
-                size={16}
-                weight={isChosen ? 'bold' : 'medium'}
-                color={isChosen ? colors.ground : colors.text}
-                maxFontSizeMultiplier={1.2}
-              >
-                {capitalised(kind)}
-              </Words>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Segments
+        options={kinds.map((kind) => ({ value: kind, name: capitalised(kind) }))}
+        chosen={period.kind}
+        onChoose={changeKind}
+      />
       <View style={styles.time}>
         <Turn icon="previous" label={`Previous ${period.kind}`} isOff={period.first <= oldest} onPress={goBack} />
         <View
@@ -70,8 +53,6 @@ export function PeriodPicker({ shown, today, oldest, kinds = PERIOD_KINDS }: Per
 }
 
 const styles = StyleSheet.create({
-  kinds: { flexDirection: 'row', borderRadius: 28, padding: 4 },
-  kind: { flex: 1, minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   time: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, marginBottom: 22 },
   names: { flex: 1 },
   name: { textAlign: 'center' },
