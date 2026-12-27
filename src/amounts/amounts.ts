@@ -37,6 +37,9 @@ const weights: Record<Units['weight'], Unit> = {
 const plural = (count: number | string, one: string, many = `${one}s`) =>
   `${count} ${Number(count) === 1 ? one : many}`;
 
+/** "1240" becomes "1,240" */
+const withCommas = (digits: string) => digits.replace(/\B(?=(\d{3})+$)/g, ',');
+
 /** At most two decimals, which is also all that can be typed, so typed amounts come back unchanged. */
 const countOf = (unit: Unit, amount: number) => String(Number((amount / unit.size).toFixed(2)));
 
@@ -60,6 +63,31 @@ export function roughDuration(seconds: number) {
   const [hours, minutes] = [Math.floor(total / 60), total % 60];
   const words = [hours && plural(hours, 'hour'), minutes && plural(minutes, 'minute')];
   return `about ${words.filter(Boolean).join(' ')}`;
+}
+
+/** Sets added up over many Exercises or days: "1 set", "2,148 sets" */
+export const totalSetsInWords = (count: number) => plural(count, 'set').replace(/\d+/, withCommas);
+
+/** For a length added up from many: "1 minute 30 seconds", and from an hour on "5 hours 12 minutes" */
+export function totalTimeInWords(amount: number) {
+  const { hours, minutes, seconds } = hoursMinutesSeconds(amount);
+  const words = [hours && plural(hours, 'hour'), minutes && plural(minutes, 'minute'), seconds && plural(seconds, 'second')];
+  return words.filter(Boolean).join(' ') || '0 seconds';
+}
+
+/** The same where there is little room: "45 sec", "33 min", "5h 12m", "105h" */
+export function shortTotalTime(amount: number) {
+  const { hours, minutes, seconds } = hoursMinutesSeconds(amount);
+  if (hours) return minutes && hours < 100 ? `${hours}h ${minutes}m` : `${hours}h`;
+  return minutes ? `${minutes} min` : `${seconds} sec`;
+}
+
+/** To the second below an hour, and to the minute from there. */
+function hoursMinutesSeconds(amount: number) {
+  const [minutes, seconds] = minutesAndSeconds(amount);
+  if (minutes < 60) return { hours: 0, minutes, seconds };
+  const rounded = Math.round(amount / 60);
+  return { hours: Math.floor(rounded / 60), minutes: rounded % 60, seconds: 0 };
 }
 
 /** As on a timer: "3:24", "1:05:00" */
@@ -129,6 +157,12 @@ export function amountsIn(units: Units) {
     return [minutes && plural(minutes, 'minute'), seconds && plural(seconds, 'second')].filter(Boolean).join(' ');
   }
 
+  /** The same for an amount added up from many, which can be large: "1,240 reps", "5 hours 12 minutes" */
+  function totalInWords({ type, amount }: Pick<Target, 'type' | 'amount'>) {
+    if (type === 'time') return totalTimeInWords(amount);
+    return amountInWords({ type, amount }).replace(/\d+/, withCommas);
+  }
+
   /** What the fields show for a stored amount, or for none. */
   function textsFor(measure: Measure, amount: number | null): string[] {
     const { fields, toTexts } = entries[measure];
@@ -139,6 +173,7 @@ export function amountsIn(units: Units) {
 
   return {
     amountInWords,
+    totalInWords,
     weightInWords,
     textsFor,
 
