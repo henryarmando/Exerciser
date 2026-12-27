@@ -1,11 +1,12 @@
 package com.henryarmando.exerciser.backupfiles
 
 import android.app.Activity
+import android.content.ContentProviderClient
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
-import android.provider.DocumentsContract
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
@@ -108,10 +109,12 @@ class BackupFilesModule : Module() {
   private suspend fun write(file: Uri, bytes: ByteArray): String {
     var hasBegun = false
     try {
-      openToWrite(file).use {
-        hasBegun = true
-        FileOutputStream(it.fileDescriptor).write(bytes)
-        flushToStorage(it)
+      withProvider(file) { provider ->
+        openToWrite(provider, file).use {
+          hasBegun = true
+          FileOutputStream(it.fileDescriptor).write(bytes)
+          flushToStorage(it)
+        }
       }
     } catch (error: Exception) {
       // Half a file is worth nothing. One the user chose to replace, but that never opened, is.
@@ -121,12 +124,25 @@ class BackupFilesModule : Module() {
     return if (holds(file, bytes)) "saved" else "unsure"
   }
 
+  /**
+   * The app that keeps the file, for as long as `use` takes. On a full phone Android's own Downloads can
+   * crash, and with the usual connection to it Android would end this app too.
+   */
+  private fun <T> withProvider(file: Uri, use: (ContentProviderClient) -> T): T {
+    val provider = resolver.acquireUnstableContentProviderClient(file) ?: throw IOException("Nothing keeps this file")
+    try {
+      return use(provider)
+    } finally {
+      provider.close()
+    }
+  }
+
   /** Empties the file first, in case the user chose one to replace. Not every app knows how to do that. */
-  private fun openToWrite(file: Uri): ParcelFileDescriptor {
+  private fun openToWrite(provider: ContentProviderClient, file: Uri): ParcelFileDescriptor {
     val opened = try {
-      resolver.openFileDescriptor(file, "wt")
+      provider.openFile(file, "wt")
     } catch (_: Exception) {
-      resolver.openFileDescriptor(file, "w") // If anything is left of an older file, `holds` notices
+      provider.openFile(file, "w") // If anything is left of an older file, `holds` notices
     }
     return opened ?: throw IOException("The file can't be opened")
   }
@@ -181,14 +197,16 @@ class BackupFilesModule : Module() {
   /** Empties the file first, because on a full phone Android needs some room even to delete one. */
   private suspend fun delete(file: Uri) {
     try {
-      openToWrite(file).close()
+      withProvider(file) { openToWrite(it, file).close() }
     } catch (_: Exception) {
       // Then deleting it may still work
     }
     repeat(3) { attempt ->
       if (attempt > 0) delay(500)
       try {
-        if (DocumentsContract.deleteDocument(resolver, file)) return
+        // What DocumentsContract.deleteDocument does, which only knows the usual connection
+        withProvider(file) { it.call("android:deleteDocument", null, Bundle().apply { putParcelable("uri", file) }) }
+        return
       } catch (_: Exception) {
         // Not every app lets files be deleted. What is left can't be restored by mistake: it is incomplete.
       }
