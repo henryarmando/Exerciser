@@ -34,11 +34,12 @@ export function personalBests(sessions: Session[], metresInUnit: number): Person
   for (const { day, items } of sessions) {
     for (const item of items) {
       if (item.kind === 'rest' || item.result.sets.length === 0) continue;
-      const { sets, weight } = item.result;
+      const { sets, weight, mayBeOff } = item.result;
       if (weight) consider('weight', day, weight, (best) => weight > best);
       for (const { reps, time, distance } of sets) {
         if (reps) consider('reps', day, reps, (best) => reps > best);
         if (time) consider('time', day, time, (best) => time > best);
+        if (mayBeOff) continue; // A bad signal shouldn't set a record. The user can still confirm the distance
         if (distance) consider('distance', day, distance, (best) => distance > best);
         if (time && distance && distance / metresInUnit >= NEARLY_ONE) {
           const pace = time / (distance / metresInUnit);

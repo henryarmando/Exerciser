@@ -112,7 +112,7 @@ The change in an **Exercise**'s total so far this period against the same point 
 _Avoid_: Progress, trend
 
 **Personal Best**:
-The user's best single **Result** for an **Exercise**: most reps in one **Set**, longest time or distance, heaviest weight, or fastest mile or kilometre, which is the average over a whole **Set** of at least that distance.
+The user's best single **Result** for an **Exercise**: most reps in one **Set**, longest time or distance, heaviest weight, or fastest mile or kilometre, which is the average over a whole **Set** of at least that distance. A distance measured with a poor GPS signal counts only once the user corrected or confirmed it.
 _Avoid_: Record, PR
 
 ### Keeping data

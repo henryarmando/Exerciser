@@ -17,11 +17,11 @@ import { Words } from '../look/Words';
 import { useAppearance } from '../phone/PhoneContext';
 import type { Target } from '../plan/workout';
 import {
-  hasFinishedExercise, hasResults, isFinished, latestExercise, partAfter, reorderable, secondsLeft,
+  hasFinishedExercise, hasResults, isDistanceMissing, isFinished, latestExercise, partAfter, reorderable, secondsLeft,
   type Part, type Session, type SessionExercise, type SessionInProgress,
 } from '../session/session';
 import { useRun, useSession, useSessionTime } from '../session/SessionContext';
-import { MAY_BE_OFF, useResultInWords } from '../session/useResultInWords';
+import { distanceNote, useResultInWords } from '../session/useResultInWords';
 import { countExercises, midSentence, nameOf, progressOf } from '../session/words';
 
 /** Guides the user through a Session. It goes on when they leave this screen. */
@@ -91,6 +91,7 @@ interface InProgressProps {
 function InProgress({ session, onReorder, onCorrect, onEndEarly }: InProgressProps) {
   const { completeSet, skip, addToRest, ready, pause, resume, unlessDoubleTap, unlessJustMoved } = useSession();
   const now = useSessionTime();
+  const { timer } = useColors();
   const { items, part, pausedAt } = session;
   const isPaused = pausedAt !== null;
   const item = part.kind === 'countdown' ? null : items[part.item];
@@ -99,6 +100,7 @@ function InProgress({ session, onReorder, onCorrect, onEndEarly }: InProgressPro
   const latest = latestExercise(session);
   const isHeld = part.kind === 'held';
   const run = part.kind === 'exercise' && item?.kind === 'exercise' && item.gps ? item : null;
+  const isMissing = latest !== undefined && isDistanceMissing(latest.result);
   const restIsNext = isHeld && partAfter(session, part)?.kind === 'rest';
 
   return (
@@ -131,8 +133,14 @@ function InProgress({ session, onReorder, onCorrect, onEndEarly }: InProgressPro
             {reorderable(session).length > 1 && <SmallButton label="Reorder" onPress={onReorder} />}
             {latest && (
               <SmallButton
-                label={latest.name.length > LONGEST_ON_BUTTON ? 'Correct last exercise' : `Correct ${midSentence(latest.name)}`}
-                spoken={`Correct ${midSentence(latest.name)}`}
+                label={
+                  isMissing
+                    ? 'Add distance'
+                    : latest.name.length > LONGEST_ON_BUTTON
+                      ? 'Correct last exercise'
+                      : `Correct ${midSentence(latest.name)}`
+                }
+                spoken={`${isMissing ? 'Add the distance of' : 'Correct'} ${midSentence(latest.name)}`}
                 onPress={() => onCorrect(latest)}
               />
             )}
@@ -151,6 +159,11 @@ function InProgress({ session, onReorder, onCorrect, onEndEarly }: InProgressPro
         item?.kind === 'exercise' && <AmountDial target={item.target} isPaused={isPaused} />
       )}
       {run && <RunNote run={run} isPaused={isPaused} />}
+      {part.kind === 'rest' && isMissing && (
+        <Words size={16} weight="semiBold" color={timer.text} style={[styles.centered, styles.missing]}>
+          {distanceNote(latest.result)}
+        </Words>
+      )}
       <ComingUp session={session} />
     </Page>
   );
@@ -254,8 +267,7 @@ function RunDial({ target, elapsed, left, isPaused }: RunDialProps) {
 /** How a run went, while the Session waits for the user to come back from it. */
 function ResultDial({ item, isPaused }: { item: SessionExercise; isPaused: boolean }) {
   const { amountInCircle, amountInWords } = useAmounts();
-  const { sets, mayBeOff } = item.result;
-  const { distance, time } = sets.at(-1) ?? {};
+  const { distance, time } = item.result.sets.at(-1) ?? {};
   const type = distance ? 'distance' : 'time';
   const amount = distance ?? time ?? 0;
   const { number, unit } = amountInCircle({ type, amount });
@@ -266,7 +278,7 @@ function ResultDial({ item, isPaused }: { item: SessionExercise; isPaused: boole
       digits={number}
       spoken={amountInWords({ type, amount }) || 'Nothing done'}
       caption={isPaused ? 'Paused' : distance && time ? `${unit} in ${onTimer(time)}` : unit}
-      detail={mayBeOff && MAY_BE_OFF}
+      detail={distanceNote(item.result)}
     />
   );
 }
@@ -307,7 +319,7 @@ interface DialProps {
   spoken: string;
   caption: string;
   /** A second line under the caption. */
-  detail?: string;
+  detail?: string | null;
   /** The digits or the caption change every second, which would be too much to announce. */
   isTiming?: boolean;
   /** Sits behind, around the middle of the arc. */
@@ -515,6 +527,7 @@ const styles = StyleSheet.create({
   arcMiddle: { position: 'absolute', left: 0, right: 0 },
   detail: { marginTop: 6 },
   runNote: { minHeight: 42, marginTop: 8, gap: 4 },
+  missing: { marginTop: 8 },
   comingUp: { minHeight: 56, gap: 6 },
   results: { marginTop: 24, marginBottom: 16, gap: 10 },
   result: { minHeight: 64, borderRadius: 32, paddingHorizontal: 24, paddingVertical: 10, justifyContent: 'center' },

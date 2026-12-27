@@ -13,6 +13,17 @@ import { exercise, isDoing, passTime, planned, PLANK, PUSH_UPS, rest, RUN as BY_
 const isMissing = (text: string | RegExp) => expect(screen.queryByText(text)).toBeNull();
 const POOR = /GPS signal is poor/;
 const SEARCHING = /Finding GPS/;
+const NOTHING_FOUND = 'GPS found no distance. You can add it';
+
+/** Shows the 24th in the calendar, first leaving the finish screen if it shows. */
+async function openTodayInCalendar(finished?: FakePhone) {
+  if (finished) {
+    await passTime(finished, 1);
+    await tap('Done');
+  }
+  await openTab('Calendar');
+  await tap('Thursday 24 December, today, completed');
+}
 
 describe('A run to a Target distance', () => {
   test('counts down once it gets there, still measuring, and holds the Rest until the user is ready', async () => {
@@ -273,16 +284,87 @@ describe('The signal', () => {
     expect(progress(phone).items[0].result).toEqual({ sets: [{ distance: 321.8688, time: 125 }], weight: null });
   });
 
-  test('that never comes leaves the Target, marked to be checked', async () => {
-    const { phone } = await start([QUARTER_MILE]);
+  test('that never comes leaves only the time, and the distance to be typed in', async () => {
+    const { phone } = await start([QUARTER_MILE, rest(9, 60), PLANK]);
     await passTime(phone, 103);
     await tap('Complete exercise');
-    expect(done(phone).items[0].result).toEqual({
-      sets: [{ distance: 402.336, time: 100 }], weight: null, mayBeOff: true,
-    });
-    await tap('Run, 0.25 miles in 1 minute 40 seconds. GPS was weak. Check the distance');
+    isDoing('Ready when you are');
+    shows('1:40');
+    shows(NOTHING_FOUND);
+    await passTime(phone, 1);
+    await tap("I'm ready");
+    isDoing('Rest');
+    shows(NOTHING_FOUND);
+    await passTime(phone, 120);
+    isDoing('Workout complete');
+    shows('2 exercises done');
+    await openTodayInCalendar(phone);
+    await tap(`Run, 1 minute 40 seconds. ${NOTHING_FOUND}`);
+    await type('Miles', '0.3');
     await tap('Save');
-    expect(screen.getByRole('button', { name: 'Run, 0.25 miles in 1 minute 40 seconds' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Run, 0.3 miles in 1 minute 40 seconds' })).toBeVisible();
+  });
+
+  test('that never comes says so between Sets too, and nothing is added to the totals', async () => {
+    const { phone } = await start([gpsRun(3, { type: 'time', amount: 60, sets: 2 }, 30)]);
+    await passTime(phone, 3 + 60 + 1);
+    isDoing('Rest');
+    shows(NOTHING_FOUND);
+    await tap('Add the distance of run');
+    await type('Miles', '0.1');
+    await tap('Save');
+    isMissing(NOTHING_FOUND);
+    await passTime(phone, 29 + 60);
+    expect(screen.getByRole('button', { name: /^Run, 0\.1 miles in 1 minute, 1 minute/ })).toBeVisible();
+    await passTime(phone, 1);
+    await tap('Done');
+    await openTab('Reports');
+    expect(screen.getByRole('button', { name: 'Run, 2 minutes, 0.1 miles, 2 sets' })).toBeVisible();
+  });
+
+  test('that never comes in a Set done while an earlier one is corrected is still to be looked at', async () => {
+    const { phone } = await start([gpsRun(3, { type: 'time', amount: 60, sets: 2 }, 30)]);
+    await passTime(phone, 3 + 60 + 1);
+    await tap('Add the distance of run');
+    await type('Miles', '0.1');
+    await passTime(phone, 29 + 60);
+    await tap('Save');
+    expect(
+      screen.getByRole('button', { name: 'Run, 0.1 miles in 1 minute, 1 minute. GPS was weak. Check the distance' }),
+    ).toBeVisible();
+  });
+
+  test('is not missed in a timed run if location is refused', async () => {
+    const { phone } = await start([TWO_MINUTES], { allowsLocation: false });
+    await passTime(phone, 123);
+    expect(screen.getByRole('button', { name: 'Run, 2 minutes' })).toBeVisible();
+  });
+
+  test('that was poor keeps a run from being the longest or fastest until its distance is confirmed', async () => {
+    const mile = gpsRun(3, { type: 'distance', amount: 1609.344 });
+    const { phone } = await start([mile]);
+    await passTime(phone, 3 + 20);
+    await go(phone, running(500));
+    isDoing('Workout complete');
+    const openBests = async () => {
+      await passTime(phone, 1);
+      await tap('Done');
+      await openTab('Reports');
+      await tap('Run, 7 minutes 7 seconds, 1.01 miles, 1 set'); // Totals have it all the same
+    };
+    await openBests();
+    expect(screen.getByLabelText(/^Longest time, 7 minutes 7 seconds/)).toBeVisible();
+    expect(screen.queryByLabelText(/^Longest distance/)).toBeNull();
+    expect(screen.queryByLabelText(/^Fastest mile/)).toBeNull();
+    await tap('Back');
+    await openTodayInCalendar();
+    await tap('Run, 1.01 miles in 7 minutes 7 seconds. GPS was weak. Check the distance');
+    await tap('Save'); // As it was
+    await tap('Back');
+    await openTab('Reports');
+    await tap('Run, 7 minutes 7 seconds, 1.01 miles, 1 set');
+    expect(screen.getByLabelText(/^Longest distance, 1\.01 miles/)).toBeVisible();
+    expect(screen.getByLabelText(/^Fastest mile, 7 minutes 4 seconds/)).toBeVisible();
   });
 });
 

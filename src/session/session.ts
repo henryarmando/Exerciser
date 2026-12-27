@@ -46,7 +46,10 @@ export interface Result {
   sets: Partial<Record<TrackingType, number>>[];
   /** In kilograms. */
   weight: number | null;
-  /** The GPS signal was poor for a while, so the distance may be off. Gone once the user corrects it. */
+  /**
+   * The GPS signal was poor for a while, or GPS found no distance at all, so the distance may be off or
+   * missing. Gone once the user corrects or confirms it.
+   */
   mayBeOff?: true;
 }
 
@@ -93,6 +96,10 @@ export const hasFinishedExercise = ({ items }: Pick<Session, 'items'>) => items.
 /** Whether anything at all was done, if only one Set. */
 export const hasResults = ({ items }: Pick<Session, 'items'>) =>
   items.some((item) => item.kind === 'exercise' && item.result.sets.length > 0);
+
+/** Whether GPS was on but found no distance at all. It is never guessed, so only the user can say what it was. */
+export const isDistanceMissing = ({ sets, mayBeOff }: Result) =>
+  mayBeOff === true && sets.length > 0 && sets.every(({ distance }) => !distance);
 
 const setsDone = ({ items }: Pick<Session, 'items'>) =>
   items.reduce((total, item) => total + (item.kind === 'exercise' ? item.result.sets.length : 0), 0);
@@ -170,22 +177,25 @@ export function ready(session: SessionInProgress, now: number): Change {
   return moveOn(session, items, partAfter(session, part), now);
 }
 
-/** Moves through every timer that has ended by now, each at the time it was planned to end. */
-export function advance(session: SessionInProgress, now: number): Change {
+/**
+ * Moves through every timer that has ended by now, each at the time it was planned to end. This and
+ * `completeSet` have to know whether GPS is on, because a run that nothing measures is taken to reach its Target.
+ */
+export function advance(session: SessionInProgress, now: number, isGpsOn: boolean): Change {
   let change: Change = { session, ended: null };
   while (isInProgress(change.session)) {
     const endsAt = partEndsAt(change.session);
     if (endsAt === null || endsAt > now) break;
-    change = endPart(change.session, endsAt);
+    change = endPart(change.session, endsAt, isGpsOn);
   }
   return change;
 }
 
 /** The user finished a Set that has no timer. At any other moment, this does nothing. */
-export function completeSet(session: SessionInProgress, now: number): Change {
+export function completeSet(session: SessionInProgress, now: number, isGpsOn: boolean): Change {
   const { part, pausedAt } = session;
   if (part.kind !== 'exercise' || part.seconds !== null || pausedAt !== null) return { session, ended: null };
-  return endPart(session, now);
+  return endPart(session, now, isGpsOn);
 }
 
 /**
@@ -223,7 +233,7 @@ export function addToRest(session: SessionInProgress): SessionInProgress {
  * different: how far it got was measured, and is kept.
  */
 export function endEarly(session: SessionInProgress, reason: string | null, now: number): Change {
-  const items = session.covered > 0 ? withSetDone(session, session.pausedAt ?? now) : session.items;
+  const items = session.covered > 0 ? withSetDone(session, session.pausedAt ?? now, true) : session.items;
   return { session: { ...finished(session, items, now), endedEarly: { reason } }, ended: null };
 }
 
@@ -274,7 +284,9 @@ export function correct<Any extends Pick<Session, 'items'>>(session: Any, id: nu
     const sets = [...correction.sets, ...before.slice(correction.replaces)];
     // One the Session never got to stays that way if nothing is filled in
     const skipped = sets.length === 0 && (item.skipped || before.length > 0);
-    return { ...item, skipped, result: { sets, weight: correction.weight } };
+    // What is known of the Sets done since then stays too
+    const known = before.length > correction.replaces ? item.result : {};
+    return { ...item, skipped, result: { ...known, sets, weight: correction.weight } };
   });
   return { ...session, items };
 }
@@ -346,9 +358,9 @@ function doing({ target }: SessionExercise, index: number, set: number): Part {
   return { kind: 'exercise', item: index, set, seconds: target.type === 'time' ? target.amount : null };
 }
 
-function endPart(session: SessionInProgress, at: number): Change {
+function endPart(session: SessionInProgress, at: number, isGpsOn: boolean): Change {
   const { part } = session;
-  const items = part.kind === 'exercise' ? withSetDone(session, at) : session.items;
+  const items = part.kind === 'exercise' ? withSetDone(session, at, isGpsOn) : session.items;
   const next = partAfter(session, part);
   const change = moveOn(session, items, next, at);
   if (!next) return change;
@@ -384,25 +396,26 @@ function finished({ day, startedAt, pausedAt, pausedFor }: SessionInProgress, it
 }
 
 /** Records the Set going on now, which ends at this moment. */
-function withSetDone(session: SessionInProgress, at: number): SessionItem[] {
-  const { items, part, hadPoorSignal } = session;
+function withSetDone(session: SessionInProgress, at: number, isGpsOn: boolean): SessionItem[] {
+  const { items, part, covered, hadPoorSignal } = session;
   return items.map((item, index) => {
     if (part.kind !== 'exercise' || index !== part.item || item.kind === 'rest') return item;
     const { result } = item;
-    const sets = [...result.sets, setDone(item, session, at)];
+    const sets = [...result.sets, setDone(item, session, at, isGpsOn)];
+    const mayBeOff = item.gps && (hadPoorSignal || (isGpsOn && covered === 0));
     return {
       ...item,
       skipped: false,
-      result: { ...result, sets, ...(item.gps && hadPoorSignal && { mayBeOff: true as const }) },
+      result: { ...result, sets, ...(mayBeOff && { mayBeOff: true as const }) },
     };
   });
 }
 
-/** What was measured. Without a measurement, assumes the Target was reached. */
-function setDone({ target, gps }: SessionExercise, session: SessionInProgress, at: number): Result['sets'][number] {
+/** What was measured. With nothing to measure it, assumes the Target was reached. */
+function setDone({ target, gps }: SessionExercise, session: SessionInProgress, at: number, isGpsOn: boolean): Result['sets'][number] {
   const { covered, partStartedAt } = session;
   if (!gps) return { [target.type]: target.amount };
   const time = (at - partStartedAt) / 1000;
-  const distance = covered || (target.type === 'distance' ? target.amount : 0);
+  const distance = covered || (target.type === 'distance' && !isGpsOn ? target.amount : 0);
   return { ...(distance > 0 && { distance }), ...(time > 0 && { time }) };
 }

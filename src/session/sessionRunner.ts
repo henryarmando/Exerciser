@@ -56,7 +56,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
   /** Everything the Session does goes through here, after catching up with any timer that has ended. */
   function change(transition: (current: SessionInProgress) => Change, isByUser = false) {
     if (!session) return;
-    const caughtUp = advance(withMeasured(session), now());
+    const caughtUp = advance(withMeasured(session), now(), canMeasure);
     if (isInProgress(caughtUp.session) && now() >= abandonedFrom(caughtUp.session)) {
       finish(endAbandoned(caughtUp.session, activeAt(caughtUp.session)).session as Session);
       return;
@@ -271,7 +271,7 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
     },
     /** Says whether it started. It doesn't if there is one already. */
     start: async (day: Day, items: SessionItem[]) => waiting === null && launch(() => begin(day, items, now())),
-    completeSet: (seen: SessionInProgress) => changeSeen(seen, (current) => completeSet(current, now())),
+    completeSet: (seen: SessionInProgress) => changeSeen(seen, (current) => completeSet(current, now(), canMeasure)),
     skip: (seen: SessionInProgress) => changeSeen(seen, (current) => skip(current, now())),
     addToRest: () => adjust(addToRest),
     ready: (seen: SessionInProgress) => changeSeen(seen, (current) => ready(current, now())),
