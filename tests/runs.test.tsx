@@ -1,6 +1,7 @@
 import { act, screen } from '@testing-library/react-native';
 
 import { fakePhone, type FakePhone } from './fakePhone';
+import { DAY, done, FAR, go, gpsRun, progress, QUARTER_MILE, running, TWO_MINUTES } from './gps';
 import { choose, openApp, openTab, tap, type } from './openApp';
 import { add } from './planning';
 import {
@@ -9,30 +10,9 @@ import {
 } from './routes';
 import { exercise, isDoing, passTime, planned, PLANK, PUSH_UPS, rest, RUN as BY_HAND, saved, shows, start, unlock } from './sessions';
 
-const DAY = '2026-12-24';
-const gpsRun = (id: number, target: object, restBetweenSets?: number) => ({ ...exercise(id, 3, target, restBetweenSets), gps: true });
-const QUARTER_MILE = gpsRun(3, { type: 'distance', amount: 402.336 });
-const TWO_MINUTES = gpsRun(3, { type: 'time', amount: 120 });
-const FAR = gpsRun(3, { type: 'distance', amount: 20_000 });
-
-/** Running east at exactly 4 metres a second, from this many metres on. One reading a second. */
-const running = (seconds: number, from = 0): Reading[] =>
-  Array.from({ length: seconds }, (_, second) => ({ ...place(from + 4 * second, 0), accuracy: 3, speed: 4 }));
-
-/** Lets a second pass before each reading. A null is a second without any. */
-const go = (phone: FakePhone, readings: (Reading | null)[]) =>
-  act(async () => {
-    for (const reading of readings) {
-      phone.passTime(1);
-      if (reading) phone.reportLocation(reading);
-    }
-  });
-
-const done = (phone: FakePhone) => saved(phone).sessions[DAY];
-const progress = (phone: FakePhone) => saved(phone).sessionInProgress;
 const isMissing = (text: string | RegExp) => expect(screen.queryByText(text)).toBeNull();
 const POOR = /GPS signal is poor/;
-const SEARCHING = /Looking for GPS/;
+const SEARCHING = /Finding GPS/;
 
 describe('A run to a Target distance', () => {
   test('counts down once it gets there, still measuring, and holds the Rest until the user is ready', async () => {
@@ -129,14 +109,12 @@ describe('A run to a Target distance', () => {
     await go(phone, running(29)); // At 100 metres after 26, and 3 more
     expect(phone.notification()).toBe('Rest 0:30');
     await go(phone, running(29, 116)); // Walking about in the Rest
-    expect(phone.isUsingLocation()).toBe(false);
-    await passTime(phone, 1);
-    expect(phone.isUsingLocation()).toBe(true);
-    await go(phone, running(29, 0));
+    expect(phone.notification()).toBe('Rest 0:01');
+    await go(phone, running(29, 232)); // The next Set starts at the first of these
     expect(phone.notification()).toBe('Ready when you are');
     expect(progress(phone).items[0].result.sets).toEqual([
       { distance: expect.closeTo(108, 1), time: 29 },
-      { distance: expect.closeTo(108, 1), time: 29 },
+      { distance: expect.closeTo(108, 1), time: 28 }, // A second less, as it was known where it started
     ]);
   });
 
@@ -210,14 +188,17 @@ test('pausing during the final countdown resumes it where it was', async () => {
 });
 
 describe('Location', () => {
-  test('is read only during a run, and no position is ever stored', async () => {
+  test('is read only during a run and right before it, and no position is ever stored', async () => {
     const { phone, app } = await start([PUSH_UPS, QUARTER_MILE, rest(9, 60), PLANK]);
     expect(phone.locationRequests).toBe(1);
-    await passTime(phone, 5);
     expect(phone.isUsingLocation()).toBe(false);
+    await passTime(phone, 5);
+    expect(phone.isUsingLocation()).toBe(true);
+    await go(phone, running(5));
+    expect(phone.storage.read()).not.toMatch(/latitude|longitude|40\.0|-3\.0|-2\.9/);
     await tap('Complete exercise');
     expect(phone.isUsingLocation()).toBe(true);
-    await go(phone, running(20));
+    await go(phone, running(20, 20));
     expect(phone.storage.read()).not.toMatch(/latitude|longitude|40\.0|-3\.0|-2\.9/);
     await app.close();
     expect(phone.isUsingLocation()).toBe(false);

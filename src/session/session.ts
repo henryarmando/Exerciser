@@ -139,6 +139,13 @@ export function runUnderWay({ items, part, pausedAt }: SessionInProgress): Sessi
   return item.kind === 'exercise' && item.gps ? item : null;
 }
 
+/** Whether a run comes right after what is going on now, so that GPS should be finding out where the user is. */
+export function isRunNext(session: SessionInProgress) {
+  const next = session.pausedAt === null ? partAfter(session, session.part) : null;
+  const item = next?.kind === 'exercise' ? session.items[next.item] : null;
+  return item?.kind === 'exercise' && item.gps;
+}
+
 /** Whether GPS will still be wanted. */
 export const needsGps = ({ items, part }: SessionInProgress) =>
   items.slice(part.kind === 'countdown' ? 0 : part.kind === 'held' ? part.item + 1 : part.item).some((item) => item.kind === 'exercise' && item.gps);

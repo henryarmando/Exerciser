@@ -43,6 +43,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [gps, reminders, clock]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -59,7 +63,7 @@ jobs:
           arch: x86_64
           profile: pixel_7
           disable-animations: false
-          script: python3 -u scripts/check_android.py app-release.apk
+          script: python3 -u scripts/check_android.py app-release.apk ${{ matrix.part }}
 
   # The same check a release gets, updating from the last release. Both are signed with a throwaway key.
   release-check:
