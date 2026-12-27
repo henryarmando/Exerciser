@@ -65,6 +65,23 @@ export function roughDuration(seconds: number) {
   return `about ${words.filter(Boolean).join(' ')}`;
 }
 
+/** The Target in the middle of a sentence: "3 sets of 15", "5 minutes", "12 reps with 20 pounds" */
+export function targetInPhrase(target: Target) {
+  const { type, amount, sets, weight } = target;
+  const inSets = type === 'reps' ? String(amount) : amountInWords(target);
+  const words = sets === 1 ? amountInWords(target) : `${plural(sets, 'set')} of ${inSets}`;
+  return weight === null ? words : `${words} with ${plural(decimal(weight / KILOGRAMS_IN_A_POUND), 'pound')}`;
+}
+
+/** As on a timer: "3:24", "1:05:00" */
+export function onTimer(seconds: number) {
+  const [minutes, rest] = minutesAndSeconds(seconds);
+  const two = (number: number) => String(number).padStart(2, '0');
+  return minutes < 60
+    ? `${minutes}:${two(rest)}`
+    : `${Math.floor(minutes / 60)}:${two(minutes % 60)}:${two(rest)}`;
+}
+
 // ---- Typing ----
 
 /** Everything that is typed as a number. `rest` is any Rest, between Exercises or Sets. */

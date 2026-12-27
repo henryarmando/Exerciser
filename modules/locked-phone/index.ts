@@ -14,8 +14,18 @@ type Events = {
 };
 
 declare class LockedPhoneModule extends NativeModule<Events> {
-  startRunningLocked(title: string, text: string, withLocation: boolean, endsAt: number | null): void;
+  /** Without a time for its clock, the notification shows none. */
+  startRunningLocked(
+    title: string,
+    text: string,
+    clockAt: number | null,
+    countsDown: boolean,
+    withLocation: boolean,
+  ): void;
+  updateRunningLocked(title: string, text: string, clockAt: number | null, countsDown: boolean): void;
   stopRunningLocked(): void;
+  /** Milliseconds since the phone started, including while it slept. */
+  elapsedRealtime(): number;
   wakeAfter(id: number, milliseconds: number): void;
   cancelWake(id: number): void;
   playSound(name: 'countdown' | 'exerciseComplete' | 'workoutComplete'): void;

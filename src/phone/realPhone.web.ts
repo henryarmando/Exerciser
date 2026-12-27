@@ -17,6 +17,7 @@ export const realPhone: Phone = {
   appVersion: version,
   clock: {
     ...clock,
+    steady: () => performance.now(),
     wakeAt(time, listener) {
       const timeout = setTimeout(listener, time.getTime() - Date.now());
       return () => clearTimeout(timeout);
@@ -32,6 +33,6 @@ export const realPhone: Phone = {
   vibration: { vibrate() {} },
   screen: { keepOn: () => () => {} },
   location: { requestAccess: async () => true, watch: () => () => {} },
-  whileLocked: { requestNotificationAccess: async () => true, start: () => () => {} },
+  whileLocked: { requestNotificationAccess: async () => true, start: () => ({ update() {}, stop() {} }) },
   shareText() {},
 };

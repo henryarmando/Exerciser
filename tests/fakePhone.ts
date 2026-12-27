@@ -1,4 +1,4 @@
-import type { AppearanceSettings, LocationReading, Phone, SoundName, WhileLockedOptions } from '../src/phone/Phone';
+import type { AppearanceSettings, LocationReading, LockedNotification, Phone, SoundName } from '../src/phone/Phone';
 
 interface Options extends Partial<AppearanceSettings> {
   /** Local time, such as '2026-12-24T09:00'. */
@@ -15,6 +15,8 @@ interface Options extends Partial<AppearanceSettings> {
 export interface FakePhone extends Phone {
   /** Moves the clock, as if time passed or the phone woke up later. */
   moveClockTo(localTime: string): void;
+  /** The user changes the phone's time in its settings. No time passes. */
+  changeClockTo(localTime: string): void;
   /** Lets time pass, waking the app whenever it asked to be. */
   passTime(seconds: number): void;
   /** Changes the phone's own settings while the app is open. */
@@ -29,7 +31,7 @@ export interface FakePhone extends Phone {
   vibrations: number;
   /** What the user was offered to share. */
   shared: string[];
-  /** The notification on show with its clock, as "Timer running 19:59", or null. */
+  /** The notification on show with its clock if it has one, as "Timer running 19:59", or null. */
   notification(): string | null;
   isScreenKeptOn(): boolean;
   isUsingLocation(): boolean;
@@ -46,6 +48,7 @@ export function fakePhone({
   stopsLockedApps = false,
 }: Options = {}): FakePhone {
   let time = new Date(now).getTime();
+  let steady = 5_000_000; // The phone had been on for a while
   let settings: AppearanceSettings = { darkMode, reducedMotion };
   const ticks = listeners();
   const appearanceChanges = listeners();
@@ -58,9 +61,14 @@ export function fakePhone({
   let screenHolds = 0;
   let locationAllowed = false;
   let notificationsAllowed = false;
-  let running: (WhileLockedOptions & { since: number }) | null = null;
+  let running: (LockedNotification & { usesLocation: boolean }) | null = null;
 
   const isAwake = () => !isLocked || (running !== null && !stopsLockedApps);
+
+  function moveTo(target: number) {
+    steady += Math.max(0, target - time);
+    time = target;
+  }
 
   /** Moves time forward, stopping at every wake on the way unless the app is asleep. */
   function advanceTo(target: number) {
@@ -68,10 +76,10 @@ export function fakePhone({
       const next = [...wakes].sort((a, b) => a.at - b.at)[0];
       if (!next || next.at > target) break;
       wakes.delete(next);
-      time = Math.max(time, next.at);
+      moveTo(Math.max(time, next.at));
       next.listener();
     }
-    time = target;
+    moveTo(target);
     if (!isLocked) ticks.call();
   }
 
@@ -79,6 +87,7 @@ export function fakePhone({
     appVersion: '1.2.3',
     clock: {
       now: () => new Date(time),
+      steady: () => steady,
       onTick: ticks.add,
       wakeAt(at, listener) {
         const wake = { at: at.getTime(), listener };
@@ -113,8 +122,11 @@ export function fakePhone({
       start(options) {
         if (isLocked) throw new Error('Android only allows this while the app is on screen');
         if (options.usesLocation && !locationAllowed) throw new Error('Android refuses location without access');
-        running = { ...options, since: time };
-        return () => void (running = null);
+        const started = (running = { ...options });
+        return {
+          update: (notification) => void Object.assign(started, notification),
+          stop: () => void (running = null),
+        };
       },
     },
 
@@ -127,14 +139,22 @@ export function fakePhone({
     },
     notification() {
       if (!running || !notificationsAllowed) return null;
-      const milliseconds = running.endsAt ? running.endsAt.getTime() - time : time - running.since;
+      const { title, clock } = running;
+      if (!clock) return title;
+      const milliseconds = 'endsAt' in clock ? clock.endsAt.getTime() - time : time - clock.since.getTime();
       const seconds = Math.round(milliseconds / 1000);
-      return `${running.title} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      return `${title} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     },
     isScreenKeptOn: () => screenHolds > 0,
     isUsingLocation: () => watchers.count() > 0,
 
     moveClockTo: (localTime) => advanceTo(new Date(localTime).getTime()),
+    changeClockTo(localTime) {
+      const jump = new Date(localTime).getTime() - time;
+      time += jump;
+      wakes.forEach((wake) => (wake.at += jump)); // The real phone counts how long is left, too
+      ticks.call();
+    },
     passTime: (seconds) => advanceTo(time + seconds * 1000),
     changeAppearance(changes) {
       settings = { ...settings, ...changes };

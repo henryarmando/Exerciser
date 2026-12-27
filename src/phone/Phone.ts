@@ -23,6 +23,11 @@ type Unsubscribe = () => void;
 export interface Clock {
   now(): Date;
   /**
+   * Milliseconds that always pass at the same pace, also while the phone sleeps, whatever
+   * the user does to the phone's time. Only the difference between two of them means anything.
+   */
+  steady(): number;
+  /**
    * Calls back about once a second while the app is on screen, and at once when
    * it returns to the screen. Always read `now()`; never count the calls.
    */
@@ -81,15 +86,20 @@ export interface WhileLocked {
    * Keeps the app running with the phone locked, showing a silent notification until stopped.
    * Only call it while the app is on screen.
    */
-  start(options: WhileLockedOptions): Unsubscribe;
+  start(options: LockedNotification & { usesLocation: boolean }): RunningWhileLocked;
 }
 
-export interface WhileLockedOptions {
+export interface RunningWhileLocked {
+  /** Changes what the notification says. Also works with the phone locked. */
+  update(notification: LockedNotification): void;
+  stop(): void;
+}
+
+export interface LockedNotification {
   title: string;
   text: string;
-  usesLocation: boolean;
-  /** The notification's clock counts down to this. Without it, it counts up from now. */
-  endsAt?: Date;
+  /** Runs by itself, up from `since` or down to `endsAt`. Null shows no clock. */
+  clock: { since: Date } | { endsAt: Date } | null;
 }
 
 /** Holds one piece of text. What it means is up to `src/data`. */

@@ -49,11 +49,11 @@ export function LockedPhoneTestScreen({ onClose }: { onClose(): void }) {
     const notes = canNotify ? [] : ['Notifications are off, so Android hides the one for this test.'];
     // Read before anything starts, so the notification and the timer agree
     const endsAt = new Date(phone.clock.now().getTime() + (minutes ?? 0) * 60_000);
-    const stopRunning = phone.whileLocked.start({
+    const running = phone.whileLocked.start({
       title: usesLocation ? 'Measuring distance' : 'Timer running',
       text: 'Locked-phone test',
       usesLocation,
-      endsAt: usesLocation ? undefined : endsAt,
+      clock: usesLocation ? { since: phone.clock.now() } : { endsAt },
     });
     const allowScreenOff = phone.screen.keepOn();
 
@@ -61,7 +61,7 @@ export function LockedPhoneTestScreen({ onClose }: { onClose(): void }) {
       stopTest.current = () => {};
       begun.cancel();
       allowScreenOff();
-      stopRunning();
+      running.stop();
       setTest(null);
       setRecording(begun.recording?.() ?? null);
       setResults([...lines, ...notes]);
@@ -124,13 +124,15 @@ const timer =
     const beeps: string[] = [];
     const cancel = startCountdown(phone, {
       endsAt,
-      finalSound,
       onBeep: (secondsLeft, lateBy) => beeps.push(`${secondsLeft} (${inSeconds(lateBy)} late)`),
-      onEnd: (lateBy) =>
+      onEnd: (lateBy) => {
+        phone.sound.play(finalSound);
+        phone.vibration.vibrate();
         finish([
           `The ${minutes}-minute timer ended at ${timeOfDay(phone.clock.now())}, ${inSeconds(lateBy)} late.`,
           `Beeps played: ${beeps.join(', ') || 'none'}.`,
-        ]),
+        ]);
+      },
     });
     return {
       reading: () => minutesAndSeconds(Math.ceil((endsAt.getTime() - phone.clock.now().getTime()) / 1000)),

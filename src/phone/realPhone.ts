@@ -3,7 +3,7 @@ import { PermissionsAndroid, Platform, Share, Vibration } from 'react-native';
 
 import { LockedPhone } from '../../modules/locked-phone';
 import { version } from '../../package.json';
-import type { Phone } from './Phone';
+import type { LockedNotification, Phone } from './Phone';
 import { appearance, clock } from './shared';
 
 const KEY = 'exerciser';
@@ -18,10 +18,19 @@ LockedPhone.addListener('onWake', ({ id }) => {
   listener?.();
 });
 
+/** The notification as the native code takes it. */
+function forNative({ title, text, clock }: LockedNotification) {
+  const countsDown = clock !== null && 'endsAt' in clock;
+  const clockAt = clock && ('endsAt' in clock ? clock.endsAt : clock.since).getTime();
+  return [title, text, clockAt, countsDown] as const;
+}
+
 export const realPhone: Phone = {
   appVersion: version,
   clock: {
     ...clock,
+    // Not performance.now(), which stands still while the phone sleeps
+    steady: () => LockedPhone.elapsedRealtime(),
     // Not setTimeout, which React Native stops when the phone is locked
     wakeAt(time, listener) {
       const id = ++lastWakeId;
@@ -68,9 +77,12 @@ export const realPhone: Phone = {
       if (Number(Platform.Version) < 33) return true; // Older versions don't ask
       return (await PermissionsAndroid.request(PERMISSIONS.POST_NOTIFICATIONS)) === RESULTS.GRANTED;
     },
-    start({ title, text, usesLocation, endsAt }) {
-      LockedPhone.startRunningLocked(title, text, usesLocation, endsAt?.getTime() ?? null);
-      return () => LockedPhone.stopRunningLocked();
+    start({ usesLocation, ...notification }) {
+      LockedPhone.startRunningLocked(...forNative(notification), usesLocation);
+      return {
+        update: (changed) => LockedPhone.updateRunningLocked(...forNative(changed)),
+        stop: () => LockedPhone.stopRunningLocked(),
+      };
     },
   },
   shareText: (text) => void Share.share({ message: text }),
