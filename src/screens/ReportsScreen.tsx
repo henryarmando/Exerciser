@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { shortTotalTime, totalSetsInWords, totalTimeInWords } from '../amounts/amounts';
+import { PeriodGoals } from '../goals/PeriodGoals';
+import { useGoals } from '../goals/useGoals';
 import { Bars } from '../look/charts/Bars';
 import { EmptyState } from '../look/EmptyState';
 import { Section } from '../look/Section';
@@ -32,10 +34,13 @@ export function ReportsScreen() {
   const { period } = shown;
   const sessions = useMemo(() => sessionsIn(history, period), [history, period]);
   const isAnythingDone = sessions.some(hasResults);
+  const { goals } = useGoals();
+  // A Goal can be older than the first Session
+  const [oldest] = [...history.slice(0, 1).map(({ day }) => day), ...goals.map(({ from }) => from)].sort();
 
   return (
     <TabScreen title="Reports" subtitle="How you're doing">
-      {history.length === 0 ? (
+      {oldest === undefined ? (
         <EmptyState
           icon="reports"
           tint={tints.cardio}
@@ -44,17 +49,21 @@ export function ReportsScreen() {
         />
       ) : (
         <>
-          <PeriodPicker shown={shown} today={today} oldest={history[0].day} />
+          <PeriodPicker shown={shown} today={today} oldest={oldest} />
           {isAnythingDone ? (
             // Everything is new in another period, so the charts grow again
             <View key={`${period.kind} ${period.first}`}>
               <Numbers sessions={sessions} period={period} today={today} />
+              <PeriodGoals sessions={sessions} period={period} today={today} />
               {period.kind !== 'day' && <TimeChart sessions={sessions} period={period} today={today} />}
               <CategoryBreakdown sessions={sessions} />
               <ExerciseTotalsList sessions={sessions} period={period} />
             </View>
           ) : (
-            <NothingDone period={period} today={today} />
+            <View key={`${period.kind} ${period.first}`}>
+              <NothingDone period={period} today={today} />
+              <PeriodGoals sessions={sessions} period={period} today={today} />
+            </View>
           )}
           <EndedEarly sessions={sessions} today={today} />
           {workoutsDone(history) < ENOUGH && <JustStarted />}

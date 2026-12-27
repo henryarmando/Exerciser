@@ -100,13 +100,21 @@ export function onTimer(seconds: number) {
 }
 
 /** Everything that is typed as a number. `rest` is any Rest, between Exercises or Sets. */
-export type Measure = TrackingType | 'weight' | 'sets' | 'rest';
+export type Measure = TrackingType | 'weight' | 'sets' | 'rest' | 'totalReps' | 'totalTime';
+
+/** How an amount added up over a week, month or year is typed. It can be far larger than one planned Set. */
+export const totalMeasures: Record<TrackingType, Measure> = {
+  reps: 'totalReps',
+  time: 'totalTime',
+  distance: 'distance',
+};
 
 export const allowsDecimals = (measure: Measure) => measure === 'distance' || measure === 'weight';
 
 /** What is left of typed text once anything that can't be part of the number is dropped. */
 export function acceptedText(measure: Measure, text: string) {
   const digits = text.replace(',', '.').replace(/[^\d.]/g, '');
+  if (measure === 'totalReps') return digits.match(/^\d{0,6}/)![0];
   const pattern = allowsDecimals(measure) ? /^\d{0,4}(\.\d{0,2})?/ : /^\d{0,4}/;
   return digits.match(pattern)![0];
 }
@@ -144,6 +152,12 @@ export function amountsIn(units: Units) {
       fields: ['Minutes', 'Seconds'],
       toTexts: (amount) => minutesAndSeconds(amount).map(String),
       toAmount: ([minutes, seconds]) => minutes * 60 + seconds,
+    },
+    totalReps: wholeNumber('Number of reps'),
+    totalTime: {
+      fields: ['Hours', 'Minutes'],
+      toTexts: (amount) => minutesAndSeconds(amount / 60).map(String), // An hour is to a minute as a minute to a second
+      toAmount: ([hours, minutes]) => hours * 3600 + minutes * 60,
     },
     distance: converted(distance),
     weight: converted(weight),

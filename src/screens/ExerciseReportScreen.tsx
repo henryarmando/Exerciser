@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Screens } from '../App';
 import { TRACKING_TYPES } from '../exercises/exercise';
 import { useExercises } from '../exercises/useExercises';
+import { GoalsSection } from '../goals/GoalsSection';
+import { PastGoalsSection } from '../goals/PastGoalsSection';
 import { Button } from '../look/Button';
 import { EmptyState } from '../look/EmptyState';
 import { TabScreen } from '../look/TabScreen';
@@ -43,6 +45,8 @@ export function ExerciseReportScreen({ route, navigation }: NativeStackScreenPro
         subtitle={exercises.includes(exercise) ? exercise.category : 'No longer in your library'}
         action={<Button label="Back" kind="header" onPress={navigation.goBack} />}
       >
+        {/* Their own time, whatever period is looked at, and also before anything was done */}
+        <GoalsSection exerciseId={exerciseId} />
         {history.length === 0 ? (
           <EmptyState
             icon="reports"
@@ -64,6 +68,7 @@ export function ExerciseReportScreen({ route, navigation }: NativeStackScreenPro
             </View>
           </>
         )}
+        <PastGoalsSection exerciseId={exerciseId} />
       </TabScreen>
     </View>
   );

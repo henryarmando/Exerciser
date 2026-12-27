@@ -1,4 +1,5 @@
 import { useSavedData } from '../data/SavedDataContext';
+import { withoutGoalsOf } from '../goals/goal';
 import { useToday } from '../phone/PhoneContext';
 import { dayOf } from '../plan/day';
 import { withoutExercise } from '../plan/plan';
@@ -7,7 +8,7 @@ import type { CompleteDraft, Exercise } from './exercise';
 /** The user's library, and the ways to change it. */
 export function useExercises() {
   const { data, save } = useSavedData();
-  const { exercises, nextExerciseId, deletedExercises } = data;
+  const { exercises, nextExerciseId, deletedExercises, goals } = data;
   const today = dayOf(useToday());
 
   return {
@@ -23,7 +24,7 @@ export function useExercises() {
     change(id: number, draft: CompleteDraft) {
       save({ exercises: exercises.map((exercise) => (exercise.id === id ? tidy({ ...draft, id }) : exercise)) });
     },
-    /** Also takes it out of today's and later plans, and ends its Repeats. */
+    /** Also takes it out of today's and later plans, and ends its Repeats and Goals. */
     remove(id: number) {
       const { workouts, repeatingItems, usualTimes, nextItemId } = withoutExercise(data, id, today);
       save({
@@ -33,6 +34,7 @@ export function useExercises() {
         repeatingItems,
         usualTimes,
         nextItemId,
+        goals: withoutGoalsOf(goals, id, today),
       });
     },
   };

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
 import { useSavedData } from '../data/SavedDataContext';
+import { GoalsReached } from '../goals/GoalsReached';
 import { Button } from '../look/Button';
 import { EmptyState } from '../look/EmptyState';
 import { TabScreen } from '../look/TabScreen';
@@ -77,6 +78,7 @@ export function TodayScreen() {
         </>
       }
     >
+      <GoalsReached />
       {isPlanned ? (
         <WorkoutList key={day} day={day} onArrange={onArrange} />
       ) : (

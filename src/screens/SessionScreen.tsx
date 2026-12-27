@@ -8,6 +8,7 @@ import { onTimer, restLength } from '../amounts/amounts';
 import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
 import { useSavedData } from '../data/SavedDataContext';
+import { GoalsReached } from '../goals/GoalsReached';
 import { Arc } from '../look/Arc';
 import { Celebration } from '../look/Celebration';
 import { useColors } from '../look/theme';
@@ -381,6 +382,7 @@ function Done({ session, onCorrect, onClose }: DoneProps) {
         caption="workout time"
         decoration={isCelebrated && <Celebration />}
       />
+      <GoalsReached />
       <WhatWasDone session={session} onCorrect={onCorrect} />
     </Page>
   );

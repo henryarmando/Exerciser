@@ -7,7 +7,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SavedDataProvider } from './data/SavedDataContext';
+import { ReachedGoalsProvider } from './goals/ReachedGoalsContext';
 import { TabBar } from './look/TabBar';
+import type { GoalKey } from './goals/goal';
 import type { Phone } from './phone/Phone';
 import { PhoneProvider, useAppearance } from './phone/PhoneContext';
 import type { Period } from './periods/period';
@@ -21,6 +23,7 @@ import { ExerciseFormScreen } from './screens/ExerciseFormScreen';
 import { ExerciseItemScreen } from './screens/ExerciseItemScreen';
 import { ExerciseReportScreen } from './screens/ExerciseReportScreen';
 import { ExercisesScreen } from './screens/ExercisesScreen';
+import { GoalFormScreen } from './screens/GoalFormScreen';
 import { HandLogItemScreen } from './screens/HandLogItemScreen';
 import { HandLogScreen } from './screens/HandLogScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
@@ -61,6 +64,8 @@ export type Screens = {
   ExerciseReport: { exerciseId: number; period?: Period };
   EndEarly: undefined;
   RestLength: undefined;
+  /** Without a Goal, it sets a new one. */
+  GoalForm: { exerciseId: number; goal?: Pick<GoalKey, 'every' | 'type'> };
   /** Logs or edits a Hand-Logged Session. `changed` is what a screen on top of it came back with. */
   HandLog: { day: Day; changed?: { id: number; item: SessionExercise | null } };
   /** What was done of one Exercise in it: one already there, or a new one under this id. */
@@ -76,11 +81,13 @@ export function App({ phone }: { phone: Phone }) {
       <PhoneProvider value={phone}>
         <SafeAreaProvider initialMetrics={initialWindowMetrics}>
           <SavedDataProvider>
-            <SessionProvider>
-              {/* Dark icons, because the header behind them is coral in both modes */}
-              <StatusBar style="dark" />
-              <Opened />
-            </SessionProvider>
+            <ReachedGoalsProvider>
+              <SessionProvider>
+                {/* Dark icons, because the header behind them is coral in both modes */}
+                <StatusBar style="dark" />
+                <Opened />
+              </SessionProvider>
+            </ReachedGoalsProvider>
           </SavedDataProvider>
         </SafeAreaProvider>
       </PhoneProvider>
@@ -126,6 +133,7 @@ function AllScreens() {
       <Stack.Screen name="ExerciseReport" component={ExerciseReportScreen} />
       <Stack.Screen name="EndEarly" component={EndEarlyScreen} />
       <Stack.Screen name="RestLength" component={RestLengthScreen} />
+      <Stack.Screen name="GoalForm" component={GoalFormScreen} />
       <Stack.Screen name="HandLog" component={HandLogScreen} />
       <Stack.Screen name="HandLogItem" component={HandLogItemScreen} />
     </Stack.Navigator>
