@@ -79,6 +79,8 @@ export function TodayScreen() {
         </>
       }
     >
+      {/* First, so that it is never out of sight below */}
+      {!data.welcomeDismissed && <Welcome />}
       <GoalsReached />
       {isPlanned ? (
         <WorkoutList key={day} day={day} onArrange={onArrange} />
@@ -96,7 +98,6 @@ export function TodayScreen() {
           }
         />
       )}
-      {!data.welcomeDismissed && <Welcome />}
     </TabScreen>
   );
 }
@@ -124,7 +125,7 @@ function Welcome() {
 
 const styles = StyleSheet.create({
   done: { textAlign: 'center', lineHeight: 23, paddingVertical: 14 },
-  welcome: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 34, padding: 10, paddingLeft: 24 },
+  welcome: { marginTop: 4, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 34, padding: 10, paddingLeft: 24 },
   welcomeText: { flex: 1, lineHeight: 21 },
   gotIt: { minHeight: 48, borderRadius: 24, paddingHorizontal: 20, justifyContent: 'center' },
 });
