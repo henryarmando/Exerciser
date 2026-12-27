@@ -3,7 +3,7 @@
 The parts are at the end. Each scenario starts with an empty app, so a failed one doesn't stop the
 next. Goes on after a failed check, and lists every failure at the end.
 """
-import base64, io, math, re, subprocess, sys, threading, time, traceback, xml.etree.ElementTree as ET
+import base64, io, json, math, re, subprocess, sys, threading, time, traceback, zlib, xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from PIL import Image
 
@@ -753,9 +753,296 @@ def reminders_evening():
     check("No nudge comes", notification("reminders") is None and local() >= "2027-01-21 19:00", local())
 
 
+# ---- Backup and restore. The file picker is another app, called DocumentsUI. ----
+
+DOWNLOADS = "/sdcard/Download"
+
+
+def any_of(*names, seconds=30, scroll=False):
+    """The first of these to show, with its place."""
+    end = time.time() + seconds
+    while time.time() < end:
+        on_screen = nodes()
+        for name in names:
+            if place := find(name, on_screen):
+                return name, place
+        if scroll and on_screen:
+            sh(f"input swipe {width // 2} {int(height * .65)} {width // 2} {int(height * .4)} 400")
+        time.sleep(1)
+    give_up(f"Never saw any of {names}")
+
+
+def in_front():
+    return re.findall(r"ResumedActivity.*? u0 (\S+)", sh("dumpsys activity activities"))
+
+
+def file_name():
+    return f"Exerciser backup {local()[:10]}.json"
+
+
+def read_file(name):
+    return adb("exec-out", f"cat '{DOWNLOADS}/{name}'").decode(errors="replace")
+
+
+def files():
+    return sh(f"ls {DOWNLOADS}").splitlines()
+
+
+def check_file(what, name):
+    """That it is a whole backup and nothing else. Returns the data in it."""
+    text = read_file(name)
+    try:
+        backup = json.loads(text)
+        data = text[text.index('"data":') + 7:-1]
+        passed = backup["data"]["version"] >= 13 and zlib.crc32(data.encode("utf-16-le")) == backup["checksum"]
+    except (ValueError, KeyError) as error:
+        check(what, False, f"{error!r}: {len(text)} characters, {text[:80]!r}")
+        return None
+    check(what, passed, f"{len(text)} characters, data version {backup['data']['version']}")
+    return backup["data"]
+
+
+def empty_downloads():
+    sh(f"rm -rf {DOWNLOADS}/*")
+
+
+def to_downloads():
+    """Goes to Downloads in the picker."""
+    wait_for("Show roots", seconds=30)
+    picture("picker")
+    tap("Show roots")
+    tap("Downloads")
+    time.sleep(2)
+
+
+def press_save():
+    name, place = any_of("SAVE", "Save")
+    touch(place)
+    time.sleep(1)
+
+
+def save_backup(over=None):
+    tap("Save a backup", scroll=True)
+    to_downloads()
+    if over:
+        tap(over)
+    picture("picker-downloads")
+    press_save()
+    if over:
+        name, place = any_of("OK", "Overwrite", "Replace")
+        picture("overwrite")
+        touch(place)
+
+
+def choose_backup(name):
+    """From the Restore screen."""
+    tap("Choose a backup")
+    to_downloads()
+    tap(name, scroll=True)
+    time.sleep(2)
+
+
+def open_restore():
+    tap("Settings")
+    tap("Restore a backup", scroll=True)
+    wait_for("Choose a backup")
+
+
+def backup():
+    unlock()
+    empty_downloads()
+    fresh()
+    add("Plank", Minutes=0, Seconds=20)
+    set_time("23:58")
+    tap("Allow", seconds=20)
+    wanted = local()[:10] + " 23:58"
+    sh("logcat -c")
+
+    tap("Settings")
+    save_backup()
+    wait_for("✓ Saved*", scroll=True)
+    picture("saved")
+    name = file_name()
+    check("The file is where it was saved, by its name", files() == [name], files())
+    before = check_file("The file is a whole backup", name)
+    check("No permission for files was needed", not re.search(r"READ_EXTERNAL|WRITE_EXTERNAL|READ_MEDIA|MANAGE_EXTERNAL", sh(f"dumpsys package {APP}")))
+
+    print("Backing out")
+    tap("Save a backup", scroll=True)
+    wait_for("Show roots")
+    for _ in range(4):
+        if any("documentsui" in each for each in in_front()):
+            sh("input keyevent KEYCODE_BACK")
+            time.sleep(2)
+    wait_for("Nothing was saved.", scroll=True)
+    check("Going back saves nothing", files() == [name], files())
+
+    print("Over a longer file")
+    sh(f"yes old | head -c 50000 >> '{DOWNLOADS}/{name}'")
+    print("Now", len(read_file(name)), "characters")
+    save_backup(over=name)
+    wait_for("✓ Saved*", scroll=True)
+    check("It replaced the file", files() == [name], files())
+    check("Nothing else has changed", check_file("Nothing is left of the longer file", name) == before)
+
+    print("Restoring")
+    tap("Today")
+    add("Wall sit", Minutes=0, Seconds=20)
+    set_time("23:57")
+    open_restore()
+    choose_backup(name)
+    wait_for("Replace everything")
+    picture("replace")
+    print(shown())
+    tap("Replace everything")
+    wait_for("All restored")
+    picture("restored")
+    tap("Go to today")
+    wait_for("Start workout")
+    seen = shown()
+    check("The change is gone", any(each.startswith("Plank, ") for each in seen) and "Wall sit" not in seen, seen)
+    check_alarm("The reminders are the backup's", wanted)
+
+    print("On a phone that never had the app")
+    print(adb("uninstall", APP).decode(), adb("install", sys.argv[1]).decode())
+    check("There is no alarm without the app", not alarms())
+    launch()
+    wait_for("Nothing planned today", seconds=90)
+    open_restore()
+    choose_backup(name)
+    tap("Replace everything")
+    tap("Allow", seconds=20)
+    wait_for("All restored")
+    wait_for("Your reminders are set again too.")
+    tap("Go to today")
+    wait_for("Start workout")
+    check("The plan is back", any(each.startswith("Plank, ") for each in shown()), shown())
+    check_alarm("The reminders are back", wanted)
+    tap("Settings")
+    save_backup()
+    wait_for("✓ Saved*", scroll=True)
+    again = [each for each in files() if each != name]
+    check("A second one gets another name", len(again) == 1, again)
+    if again:
+        check("Everything came back as it was", check_file("The new backup is whole", again[0]) == before)
+
+    print("Other files")
+    text = read_file(name)
+    Image.effect_noise((600, 400), 60).save("photo.jpg")
+    open("hello.txt", "w").write("hello\n")
+    open("half.json", "w").write(text[:500])
+    for each in "photo.jpg", "hello.txt", "half.json":
+        print(adb("push", each, f"{DOWNLOADS}/{each}").decode())
+        sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{DOWNLOADS}/{each}")
+    time.sleep(3)
+    open_restore()
+    for each, message in ("photo.jpg", "This file isn’t*"), ("hello.txt", "This file isn’t*"), ("half.json", "This backup is damaged*"):
+        choose_backup(each)
+        found, _ = any_of("This file isn’t*", "This backup is damaged*", "This file is too large*", "The file couldn’t*", "Replace everything")
+        picture(f"refused-{each}")
+        check(f"{each} is refused", found == message, shown())
+    tap("Cancel")
+    tap("Today")
+    check("Refused files change nothing", any(each.startswith("Plank, ") for each in shown()))
+    log = sh("logcat -d")
+    leaked = [line for line in log.splitlines() if "exerciserBackup" in line or "exerciseId" in line or "madeAt" in line]
+    check("Nothing of the contents is logged", len(log) > 1000 and not leaked, f"{len(log)} characters of log. {leaked[:3]}")
+
+
+def backup_cut_off():
+    """Android ends the app while the user is choosing where to save."""
+    empty_downloads()
+    fresh()
+    add("Plank", Minutes=0, Seconds=20)
+    tap("Settings")
+    tap("Save a backup", scroll=True)
+    to_downloads()
+    pid = sh(f"pidof {APP}")
+    sh(f"su 0 kill -9 {pid}")
+    time.sleep(2)
+    check("The app was ended while choosing", sh(f"pidof {APP}") != pid)
+    press_save()
+    time.sleep(6)
+    picture("after-cut-off")
+    print("In front:", in_front(), "files:", files())
+    if not any(APP in each for each in in_front()):
+        launch()
+    tap("Settings", seconds=90)
+    wait_for("Your last backup wasn’t saved*", scroll=True)
+    check("Settings says that it wasn't saved", True)
+    picture("cut-off")
+    if file_name() in files():
+        open_restore()
+        choose_backup(file_name())
+        found, _ = any_of("This backup is damaged*", "This file isn’t*", "The file couldn’t*", "Replace everything")
+        check("What is left of it is refused", found == "This backup is damaged*", f"{found}, {len(read_file(file_name()))} characters")
+        tap("Cancel")
+    tap("Today")
+    wait_for("Start workout")
+    check("The plan is still there", any(each.startswith("Plank, ") for each in shown()))
+
+
+def fill_storage():
+    free = int(sh("df -k /data | tail -1").split()[3])
+    print(sh(f"fallocate -l {max(0, free - 50000)}K /data/local/tmp/fill"))
+    print(sh("dd if=/dev/zero of=/data/local/tmp/fill2 bs=4096; dd if=/dev/zero of=/data/local/tmp/fill3 bs=512")[-600:])
+    print(sh("df -k /data"))
+
+
+def backup_no_space():
+    empty_downloads()
+    fresh()
+    add("Plank", Minutes=0, Seconds=20)
+    tap("Settings")
+    try:
+        tap("Save a backup", scroll=True)
+        to_downloads()
+        fill_storage()
+        press_save()
+        found, _ = any_of("Not saved: there isn’t*", "Not saved: something*", "✓ Saved*", "The file couldn’t*", seconds=60, scroll=True)
+        picture("no-space")
+        check("It says that there isn't enough space", found == "Not saved: there isn’t*", found)
+        check("No file remains", not files(), files())
+    finally:
+        sh("rm -f /data/local/tmp/fill*")
+    save_backup()
+    wait_for("✓ Saved*", scroll=True)
+    check_file("With space again it is saved", file_name())
+
+
+def backup_without_activities():
+    """With "Don't keep activities" Android drops the app's screen as soon as the picker covers it."""
+    empty_downloads()
+    fresh()
+    sh("settings put global always_finish_activities 1")
+    reboot()  # Android only reads this setting when it starts
+    unlock()
+    try:
+        launch()
+        wait_for("Add exercise", seconds=120)
+        add("Plank", Minutes=0, Seconds=20)
+        tap("Settings")
+        tap("Save a backup", scroll=True)
+        to_downloads()
+        kept = re.findall(rf".*{APP}/\.MainActivity.*", sh("dumpsys activity activities"))
+        states = re.findall(r"state=(\w+)", " ".join(sh(f"dumpsys activity activities | grep -A25 '{APP}/.MainActivity'").splitlines()))
+        print("MainActivity while choosing:", kept[:3], states[:4])
+        check("Android dropped the app's screen", "DESTROYED" in states or not kept, states[:4])
+        press_save()
+        time.sleep(8)
+        picture("without-activities")
+        print("In front:", in_front(), shown())
+        check("The file is there", files() == [file_name()], files())
+        check_file("It is whole all the same", file_name())
+        check("The app is still running", any(APP in each for each in in_front()), in_front())
+    finally:
+        sh("settings put global always_finish_activities 0")
+
+
 PARTS = {
     "gps": [smoke, gps_run, gps_refused],
     "reminders": [reminders, reminders_refused],
+    "backup": [backup, backup_cut_off, backup_no_space, backup_without_activities],
     # The clock is the host's after a restart, so change it only after that
     "clock": [reminders_restart, reminders_time_zone, reminders_evening],
 }

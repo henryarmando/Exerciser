@@ -46,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [gps, reminders, clock]
+        part: [gps, reminders, clock, backup]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
