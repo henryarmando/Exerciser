@@ -399,6 +399,12 @@ def gps_run():
     walk.stop()
 
 
+def print_first_beeps():
+    """How the beeps before each Session came: about three, a second apart."""
+    asked = [at for at, kind, _ in audio_events()[0] if kind == "request"]
+    print("SOUNDS", [round(at % 100000, 2) for at in asked])
+
+
 def press_main_button():
     # uiautomator doesn't see a screen that changes every second, so go by where the main button was
     for up in 0, 80, -80, 160, -160:
@@ -416,6 +422,8 @@ def gps_without_fix():
     sh("cmd location set-location-enabled false --user 0")
     print("Location is on:", sh("cmd location is-location-enabled --user 0"))
     try:
+        if any_of("Close", "Start workout")[0] == "Close":  # Android says that location is off
+            tap("Close")
         tap("Start workout")
         tap("While using the app", seconds=20)
         tap("Allow", seconds=20)
@@ -428,6 +436,7 @@ def gps_without_fix():
         result = next((label for label in shown() if label.startswith("Run, ")), "")
         check("Without a fix only the time is recorded", re.fullmatch(r"Run, \d+ seconds\. GPS found no distance\. You can add it", result), result)
         nothing_left_running()
+        print_first_beeps()
         check("Location is off afterwards", not location_requests(), location_requests())
     finally:
         sh("cmd location set-location-enabled true --user 0")
@@ -502,8 +511,8 @@ def local(moment=None):
 def set_time(clock):
     """Gives today's Workout this time, as 'HH:MM'."""
     hour, minute = map(int, clock.split(":"))
-    on_screen = nodes()
-    tap("Change time" if find("Change time", on_screen) else "Set a time", scroll=True)
+    touch(any_of("Change time", "Set a time", seconds=60, scroll=True)[1])
+    time.sleep(1)
     tap("At a set time")
     tap("pm" if hour >= 12 else "am")  # First, as the keyboard may cover it later
     fill("Hour", hour % 12 or 12)
