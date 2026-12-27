@@ -63,7 +63,11 @@ internal object Reminders {
     val now = System.currentTimeMillis()
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))
     for (reminder in reminders) {
-      if (reminder.state == SHOWN) continue
+      if (reminder.state == SHOWN) {
+        // The clock or time zone may have moved on to another day before its time was up
+        if (!reminder.at.startsWith(today)) NotificationManagerCompat.from(context).cancel(reminder.id, NOTIFICATION_ID)
+        continue
+      }
       if (timeOf(reminder.at) > now) {
         reminder.state = WAITING // Also when the clock was turned back to before it
       } else if (reminder.state == WAITING && reminder.at.startsWith(today)) {

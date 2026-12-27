@@ -10,9 +10,11 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.WindowManager
+import com.facebook.react.ReactApplication
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.util.TimeZone
 import kotlin.math.ceil
 
 /**
@@ -25,6 +27,7 @@ class LockedPhoneModule : Module() {
   private val handler = Handler(Looper.getMainLooper())
   private val wakes = mutableMapOf<Int, Runnable>()
   private var sounds: Sounds? = null
+  private val timeZone = TimeZone.getDefault().id
 
   private val locationManager
     get() = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -68,6 +71,14 @@ class LockedPhoneModule : Module() {
       }
       appContext.reactContext?.let {
         (it.getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(locationListener)
+      }
+    }
+
+    // JavaScript only learns the time zone when it starts, so without this the app would go on showing the
+    // time and day of the place the user left. During a Session it waits until the next time.
+    OnActivityEntersForeground {
+      if (TimeZone.getDefault().id != timeZone && !LockedPhoneService.isWanted) {
+        (context.applicationContext as? ReactApplication)?.reactHost?.reload("The time zone changed")
       }
     }
 

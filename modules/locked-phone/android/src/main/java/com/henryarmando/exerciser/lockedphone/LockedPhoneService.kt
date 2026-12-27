@@ -108,6 +108,7 @@ class LockedPhoneService : Service() {
 
     @Volatile
     private var wanted = false
+    val isWanted get() = wanted
     private var service: LockedPhoneService? = null // Main thread only
 
     /** Kept here, so that a change made before the service has started isn't lost. */
