@@ -12,7 +12,7 @@ import { TabScreen } from '../look/TabScreen';
 import { categoryTints, tints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
 import type { Period } from '../periods/period';
-import { howLongAgo, periodInWords } from '../periods/words';
+import { dayInWordsFrom, howLongAgo } from '../periods/words';
 import { useToday } from '../phone/PhoneContext';
 import { dayOf, type Day } from '../plan/day';
 import { PeriodColumns } from '../reports/PeriodColumns';
@@ -198,7 +198,7 @@ function EndedEarly({ sessions, today }: { sessions: Session[]; today: Day }) {
   return (
     <Section title="Ended early">
       {(isWhole ? ended : ended.slice(0, LATEST)).map(({ day, endedEarly, items }) => {
-        const name = periodInWords({ kind: 'day', first: day, last: day }, today);
+        const name = dayInWordsFrom(today, day);
         const reason = endedEarly!.reason ?? 'No reason given';
         const done = `${items.filter(isFinished).length} of ${countExercises(items)} finished`;
         return (

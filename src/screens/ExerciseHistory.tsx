@@ -5,7 +5,7 @@ import { Button } from '../look/Button';
 import { Section } from '../look/Section';
 import { useColors } from '../look/theme';
 import { Words } from '../look/Words';
-import { periodInWords } from '../periods/words';
+import { dayInWordsFrom } from '../periods/words';
 import type { Day } from '../plan/day';
 import type { Session, SessionExercise } from '../session/session';
 import { useResultInWords } from '../session/useResultInWords';
@@ -27,7 +27,7 @@ export function ExerciseHistory({ sessions, today }: { sessions: Session[]; toda
   return (
     <Section title="History">
       {(isWhole ? times : times.slice(0, FIRST)).map(({ day, item }) => {
-        const name = periodInWords({ kind: 'day', first: day, last: day }, today);
+        const name = dayInWordsFrom(today, day);
         return (
           <View
             key={`${day} ${item.id}`}
