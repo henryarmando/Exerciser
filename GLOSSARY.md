@@ -114,3 +114,9 @@ _Avoid_: Progress, trend
 **Personal Best**:
 The user's best single **Result** for an **Exercise**: most reps in one **Set**, longest time or distance, heaviest weight, or fastest mile or kilometre, which is the average over a whole **Set** of at least that distance.
 _Avoid_: Record, PR
+
+### Keeping data
+
+**Backup**:
+A file with everything the app keeps, saved by the user wherever they choose. **Restoring** it replaces everything in the app with what it holds.
+_Avoid_: Export, import, sync

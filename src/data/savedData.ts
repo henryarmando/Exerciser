@@ -12,7 +12,7 @@ import type { Settings } from '../settings/settings';
  * Everything the app keeps, stored as one piece of text.
  *
  * When this shape changes, raise VERSION and add a step to `upgrades`, so that
- * installing an update never loses anything.
+ * installing an update never loses anything. Also change `checkData.ts`, or backups can't be restored.
  */
 export interface SavedData {
   version: typeof VERSION;
@@ -133,12 +133,21 @@ export type Loaded =
 
 export function parse(text: string | null): Loaded {
   try {
-    let data = text === null ? NEW : JSON.parse(text);
+    return upgraded(text === null ? NEW : JSON.parse(text));
+  } catch {
+    return { state: 'damaged' }; // Not JSON
+  }
+}
+
+/** Brings data of any earlier version up to this one. It only looks at the version, not at what is in it. */
+export function upgraded(old: any): Loaded {
+  try {
+    let data = old;
     if (data?.version > VERSION) return { state: 'too-new' };
-    while (upgrades[data?.version]) data = upgrades[data.version](data);
+    while (Number.isInteger(data?.version) && upgrades[data.version]) data = upgrades[data.version](data);
     if (data?.version === VERSION) return { state: 'ready', data: data as SavedData };
   } catch {
-    // Not JSON, so it's damaged
+    // Not what that version saved
   }
   return { state: 'damaged' };
 }

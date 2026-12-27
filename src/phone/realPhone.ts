@@ -1,6 +1,7 @@
 import Store from 'expo-sqlite/kv-store';
 import { PermissionsAndroid, Platform, Vibration } from 'react-native';
 
+import { BackupFiles } from '../../modules/backup-files';
 import { LockedPhone } from '../../modules/locked-phone';
 import { version } from '../../package.json';
 import type { LockedNotification, Phone } from './Phone';
@@ -105,5 +106,13 @@ export const realPhone: Phone = {
         stop: () => LockedPhone.stopRunningLocked(),
       };
     },
+  },
+  backupFiles: {
+    save: (name, text) => BackupFiles.save(name, text),
+    async open() {
+      const { state, text } = await BackupFiles.open();
+      return state === 'opened' ? { state, text: text ?? '' } : { state };
+    },
+    wasSaveCutOff: () => BackupFiles.wasSaveCutOff(),
   },
 };
