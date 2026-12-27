@@ -353,6 +353,7 @@ test('a run logged by hand counts, with both its distance and its time', async (
   says('Time, this week: 17 minutes');
   says('Longest distance, 2 miles, Wednesday 23 December');
   says('Fastest mile, 8 minutes 30 seconds, Wednesday 23 December');
+  says('Wednesday 23 December, 2 miles in 17 minutes');
 });
 
 describe('Weight and history', () => {
