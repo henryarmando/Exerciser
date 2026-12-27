@@ -19,6 +19,8 @@ import { usePlan } from '../plan/usePlan';
 import type { Workout } from '../plan/workout';
 import { hasResults, type Session } from '../session/session';
 import { useSession } from '../session/SessionContext';
+import { StreakPill } from '../streak/StreakPill';
+import { useStreak } from '../streak/useStreak';
 import { WorkoutList } from './WorkoutList';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -35,6 +37,7 @@ export function TodayScreen() {
   const { data } = useSavedData();
   const { amountInWords } = useAmounts();
   const { session, start } = useSession();
+  const streak = useStreak(day);
   const isPlanned = workout !== undefined;
   const done = data.sessions[day];
 
@@ -70,6 +73,7 @@ export function TodayScreen() {
     <TabScreen
       title={WEEKDAYS[today.getDay()]}
       subtitle={workout ? workoutSummary(workout) : `${today.getDate()} ${MONTHS[today.getMonth()]}`}
+      action={<StreakPill streak={streak} />}
       footer={footer()}
     >
       {isPlanned ? (

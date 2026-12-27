@@ -106,7 +106,7 @@ describe('Saved data', () => {
     const phone = fakePhone();
     await openApp(phone);
     await tap('Got it');
-    expect(JSON.parse(phone.storage.read()!)).toMatchObject({ version: 6 });
+    expect(JSON.parse(phone.storage.read()!)).toMatchObject({ version: 7 });
   });
 
   test.each([
