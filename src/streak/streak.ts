@@ -1,4 +1,6 @@
+import type { SavedData } from '../data/savedData';
 import { dayBefore, type Day } from '../plan/day';
+import { hasFinishedExercise } from '../session/session';
 
 /** How often there must be a Workout Day. Every other day means never two days in a row without one. */
 export type StreakRule = 'every-day' | 'every-other-day';
@@ -15,6 +17,20 @@ export interface StreakHistory {
   isWorkoutDay(day: Day): boolean;
   /** From the oldest to the newest. */
   rules: StreakRuleChange[];
+}
+
+type From = Pick<SavedData, 'sessions' | 'sessionInProgress' | 'settings'>;
+
+export const streakHistoryOf = (data: From): StreakHistory => ({
+  isWorkoutDay: (day) => isWorkoutDay(data, day),
+  rules: data.settings.streakRules,
+});
+
+/** A Session still going on counts from its first finished Exercise, which matters if it runs past midnight. */
+function isWorkoutDay({ sessions, sessionInProgress }: From, day: Day) {
+  const done = sessions[day];
+  if (done && hasFinishedExercise(done)) return true;
+  return sessionInProgress?.day === day && hasFinishedExercise(sessionInProgress);
 }
 
 export const ruleOn = (rules: StreakRuleChange[], day: Day): StreakRule =>

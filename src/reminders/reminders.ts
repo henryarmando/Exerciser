@@ -1,11 +1,10 @@
 import type { SavedData } from '../data/savedData';
 import type { Reminder } from '../phone/Phone';
 import { dayAfter, dayOf, type Day } from '../plan/day';
+import { workoutOn } from '../plan/plan';
 import { timeInWords } from '../plan/timeOfDay';
-import { workoutOn } from '../plan/usePlan';
 import { hasResults, SEEMS_ABANDONED } from '../session/session';
-import { streakAtRiskOn } from '../streak/streak';
-import { streakHistoryOf } from '../streak/useStreak';
+import { streakAtRiskOn, streakHistoryOf } from '../streak/streak';
 
 /** Enough for a Workout that Repeats monthly to be remembered by someone who opens the app only for it. */
 const DAYS_AHEAD = 90;

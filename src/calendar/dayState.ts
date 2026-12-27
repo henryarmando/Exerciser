@@ -1,6 +1,6 @@
 import type { SavedData } from '../data/savedData';
 import type { Day } from '../plan/day';
-import { workoutOn } from '../plan/usePlan';
+import { workoutOn } from '../plan/plan';
 import { hasFinishedExercise, hasResults } from '../session/session';
 
 export type DayState = 'planned' | 'inProgress' | 'completed' | 'endedEarly' | 'nothingFinished' | 'missed' | 'nothing';

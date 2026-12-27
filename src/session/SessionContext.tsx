@@ -5,7 +5,7 @@ import { useExercises } from '../exercises/useExercises';
 import { useShowing, useWhileShowing } from '../look/Showing';
 import { usePhone } from '../phone/PhoneContext';
 import type { Day } from '../plan/day';
-import { workoutOn } from '../plan/usePlan';
+import { workoutOn } from '../plan/plan';
 import type { SessionItem } from './session';
 import { createSessionRunner, type SessionRunner } from './sessionRunner';
 
