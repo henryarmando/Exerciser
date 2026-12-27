@@ -72,7 +72,7 @@ function InProgress({ session, onReorder, onCorrect, onEndEarly }: InProgressPro
 
   return (
     <Page
-      isFull={run !== null}
+      isFull={run !== null || (isMissing && (isHeld || part.kind === 'rest'))}
       footer={
         <>
           {isPaused ? (

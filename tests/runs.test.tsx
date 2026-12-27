@@ -8,7 +8,7 @@ import {
   amongTrees, inPocket, JOGGING, openSky, place, record, roundTheBlock, RUNNING, standStill, straight, STROLLING,
   track, upAndDown, type Reading,
 } from './routes';
-import { exercise, isDoing, passTime, planned, PLANK, PUSH_UPS, rest, RUN as BY_HAND, saved, shows, start, unlock } from './sessions';
+import { isDoing, passTime, planned, PLANK, PUSH_UPS, rest, RUN as BY_HAND, saved, shows, start, unlock } from './sessions';
 
 const isMissing = (text: string | RegExp) => expect(screen.queryByText(text)).toBeNull();
 const isResult = (name: string) => expect(screen.getByRole('button', { name })).toBeVisible();

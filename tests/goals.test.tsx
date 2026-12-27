@@ -330,7 +330,7 @@ describe('Past periods', () => {
   });
 
   test('correcting an old Result updates them, by the amount the Goal had then', async () => {
-    const phone = await weeksLater();
+    await weeksLater();
     await tap('Weekly, 0 of 50 reps, 50 reps to go');
     await type('Number of reps', '500');
     await tap('Save');

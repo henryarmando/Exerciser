@@ -193,7 +193,7 @@ describe('Logging a day that is over', () => {
   });
 
   test('a run can have both its distance and its time, in the chosen units', async () => {
-    const { phone } = await openDay('Wednesday 23 December, nothing planned', {
+    await openDay('Wednesday 23 December, nothing planned', {
       units: { distance: 'kilometres', weight: 'kilograms' },
     });
     await tap('Log by hand');
