@@ -1,9 +1,6 @@
 import type { TrackingType } from '../exercises/exercise';
 import type { TimeOfDay } from './timeOfDay';
 
-/** The length of a new Rest, between Exercises and between Sets, in seconds. */
-export const DEFAULT_REST = 60;
-
 /** What is planned for one calendar day. A day with nothing planned has no Workout. */
 export interface Workout {
   /** Null means Any Time. */

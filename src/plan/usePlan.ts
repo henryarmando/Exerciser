@@ -1,14 +1,14 @@
 import { useSavedData } from '../data/SavedDataContext';
 import type { Day } from './day';
 import type { TimeOfDay } from './timeOfDay';
-import { DEFAULT_REST, tidy, type ExerciseItem, type RestItem, type Workout, type WorkoutItem } from './workout';
+import { tidy, type ExerciseItem, type RestItem, type Workout, type WorkoutItem } from './workout';
 
 export type PlannedExercise = Omit<ExerciseItem, 'id' | 'kind'>;
 
 /** What is planned for one day, and the ways to change it. */
 export function usePlan(day: Day) {
   const { data, save } = useSavedData();
-  const { workouts, nextItemId } = data;
+  const { workouts, nextItemId, settings } = data;
   const workout: Workout | undefined = workouts[day];
   const items = workout?.items ?? [];
 
@@ -21,14 +21,14 @@ export function usePlan(day: Day) {
 
   return {
     workout,
-    /** Goes at the end, after an automatic Rest. */
+    /** Goes at the end, after an automatic Rest unless those are turned off. */
     addExercise(planned: PlannedExercise) {
-      const rest: RestItem = { id: nextItemId + 1, kind: 'rest', seconds: DEFAULT_REST };
+      const rest: RestItem = { id: nextItemId + 1, kind: 'rest', seconds: settings.defaultRest };
       const exercise: ExerciseItem = { ...planned, id: nextItemId, kind: 'exercise' };
-      saveItems([...items, rest, exercise], 2);
+      saveItems([...items, ...(settings.automaticRests ? [rest] : []), exercise], 2);
     },
     addRestAfter(itemId: number) {
-      const rest: RestItem = { id: nextItemId, kind: 'rest', seconds: DEFAULT_REST };
+      const rest: RestItem = { id: nextItemId, kind: 'rest', seconds: settings.defaultRest };
       saveItems(items.flatMap((item) => (item.id === itemId ? [item, rest] : [item])), 1);
     },
     change(changed: WorkoutItem) {

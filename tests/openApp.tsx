@@ -14,7 +14,7 @@ export async function openApp(phone: FakePhone) {
 const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
 
 export const tap = (name: string) => user.press(screen.getByRole('button', { name }));
-export const choose = (role: 'radio' | 'checkbox', name: string) => user.press(screen.getByRole(role, { name }));
+export const choose = (role: 'radio' | 'checkbox' | 'switch', name: string) => user.press(screen.getByRole(role, { name }));
 export const openTab = (name: string) => user.press(screen.getByRole('tab', { name }));
 
 /** Presses the phone's own Back button. */
