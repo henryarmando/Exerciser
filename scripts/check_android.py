@@ -1071,7 +1071,7 @@ def backup_no_space():
     wait_for("Start workout")
     check("A backup of 6 MB can be restored", True, f"{len(read_file('large.json'))} characters")
     sh(f"rm {DOWNLOADS}/large.json")
-    for attempt in range(1, 9):
+    for attempt in range(1, 13):
         save_without_space(attempt)
     launch()
     tap("Settings")
