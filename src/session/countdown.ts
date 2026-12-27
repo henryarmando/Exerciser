@@ -3,6 +3,8 @@ import type { Clock, Sound } from '../phone/Phone';
 const BEEPS = [3, 2, 1]; // Seconds before the end
 /** A beep later than this would no longer mark the right second, so it is left out. */
 const LATEST_BEEP = 500;
+/** Starting a countdown takes the phone a moment, in which a beep due right at the start is still to come. */
+const STARTING = 250;
 
 interface CountdownOptions {
   endsAt: Date;
@@ -20,7 +22,7 @@ export function startCountdown(
   options: CountdownOptions,
 ) {
   const end = options.endsAt.getTime();
-  let beepsAhead = BEEPS.filter((seconds) => end - seconds * 1000 >= clock.now().getTime());
+  let beepsAhead = BEEPS.filter((seconds) => end - seconds * 1000 >= clock.now().getTime() - STARTING);
   let cancelWake = waitForNext();
 
   function waitForNext() {

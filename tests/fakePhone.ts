@@ -11,6 +11,8 @@ interface Options extends Partial<AppearanceSettings> {
   allowsNotifications?: boolean;
   /** A phone that puts apps to sleep when locked, even one that is running while locked. */
   stopsLockedApps?: boolean;
+  /** How long showing or changing the notification takes, in milliseconds. On a real phone that is never nothing. */
+  notifyingTakes?: number;
   /** The app was closed while the user was choosing where to save a file. */
   saveWasCutOff?: boolean;
 }
@@ -71,6 +73,7 @@ export function fakePhone({
   allowsLocation = true,
   allowsNotifications = true,
   stopsLockedApps = false,
+  notifyingTakes = 0,
   saveWasCutOff = false,
 }: Options = {}): FakePhone {
   let time = new Date(now).getTime();
@@ -105,6 +108,12 @@ export function fakePhone({
     time = target;
   }
 
+  /** Time passes while the app is busy, so nothing can wake it meanwhile. */
+  function beBusy(milliseconds: number) {
+    steady += milliseconds;
+    time += milliseconds;
+  }
+
   /** Android asks no more once it was refused twice. */
   function askAboutNotifications() {
     if (notificationsAllowed || notificationRefusals >= 2) return false;
@@ -128,6 +137,7 @@ export function fakePhone({
       wakes.delete(next);
       moveTo(Math.max(time, next.at));
       next.listener();
+      target = Math.max(target, time);
     }
     moveTo(target);
     if (!isLocked) ticks.call();
@@ -189,8 +199,12 @@ export function fakePhone({
         if (isLocked) throw new Error('Android only allows this while the app is on screen');
         if (options.usesLocation && !locationAllowed) throw new Error('Android refuses location without access');
         const started = (running = { ...options });
+        beBusy(notifyingTakes);
         return {
-          update: (notification) => void Object.assign(started, notification),
+          update(notification) {
+            Object.assign(started, notification);
+            beBusy(notifyingTakes);
+          },
           stop: () => void (running = null),
         };
       },

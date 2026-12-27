@@ -1,6 +1,7 @@
 import { act, screen } from '@testing-library/react-native';
 
 import { fakePhone } from './fakePhone';
+import { go, gpsRun, running } from './gps';
 import { openApp, openTab, pressBack, tap, type } from './openApp';
 import {
   exercise, isDoing, passTime, planned, PLANK, PUSH_UPS, rest, RUN, saved, shows, start, unlock,
@@ -113,6 +114,16 @@ describe('What is heard', () => {
       '09:01:47 countdown', '09:01:48 countdown', '09:01:49 countdown', '09:01:50 workoutComplete',
     ]);
     expect(phone.vibrations).toBe(6); // One for each timer
+  });
+
+  test('three beeps also when the phone needs a moment, for the starting countdown and at the Target of a run', async () => {
+    const { phone } = await start([gpsRun(3, { type: 'distance', amount: 40 })], { notifyingTakes: 5 });
+    await passTime(phone, 4);
+    expect(phone.heard.map((each) => each.slice(9))).toEqual(['countdown', 'countdown', 'countdown']);
+    await go(phone, running(20));
+    expect(phone.heard.slice(3).map((each) => each.slice(9))).toEqual([
+      'countdown', 'countdown', 'countdown', 'workoutComplete',
+    ]);
   });
 
   test('the last Exercise ends with the Workout sound only, also by hand', async () => {
