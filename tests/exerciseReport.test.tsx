@@ -334,6 +334,27 @@ describe('Personal Bests', () => {
   });
 });
 
+test('a run logged by hand counts, with both its distance and its time', async () => {
+  await openReport('Push-ups', { '2026-12-22': pushUps(10) });
+  await tap('Back');
+  await openTab('Calendar');
+  await user.press(screen.getByRole('button', { name: /^Wednesday 23 December/ }));
+  await tap('Log by hand');
+  await tap('Add exercise');
+  await tap('Run');
+  await type('Miles', '2');
+  await type('Minutes', '17');
+  await tap('Save');
+  await tap('Save');
+  await tap('Back');
+  await openTab('Reports');
+  await openRow('Run');
+  says('Distance, this week: 2 miles');
+  says('Time, this week: 17 minutes');
+  says('Longest distance, 2 miles, Wednesday 23 December');
+  says('Fastest mile, 8 minutes 30 seconds, Wednesday 23 December');
+});
+
 describe('Weight and history', () => {
   const DAYS = {
     '2026-12-08': [doing(4, [{ reps: 12 }], 15 * POUND)],
