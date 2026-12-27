@@ -33,6 +33,7 @@ const shape = (checks: Record<string, Check>, optional: Record<string, Check> = 
 const kinds = (checks: Record<string, Check>): Check => (value) =>
   isObject(value) && Object.hasOwn(checks, value.kind) && checks[value.kind](value);
 
+const isTrue: Check = (value) => value === true;
 const isNumber: Check = (value) => Number.isFinite(value);
 /** Far above anything that can be typed or done, and low enough that adding up stays exact. */
 const isAmount: Check = (value) => isNumber(value) && value > 0 && value <= 1e9;
@@ -97,7 +98,7 @@ const sessionItem = kinds({
     ...planned,
     name: is('string'),
     category: oneOf(CATEGORIES),
-    result: shape({ sets: listOf(setDone), weight: orNull(isAmount) }),
+    result: shape({ sets: listOf(setDone), weight: orNull(isAmount) }, { mayBeOff: isTrue, brokenOff: isTrue }),
     skipped: is('boolean'),
   }),
   rest: shape({ ...rest, skipped: is('boolean') }),
