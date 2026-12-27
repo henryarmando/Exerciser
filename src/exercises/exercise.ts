@@ -4,6 +4,10 @@ export type Category = (typeof CATEGORIES)[number];
 export const TRACKING_TYPES = ['reps', 'time', 'distance'] as const;
 export type TrackingType = (typeof TRACKING_TYPES)[number];
 export const trackingLabels: Record<TrackingType, string> = { reps: 'Reps', time: 'Time', distance: 'Distance' };
+/** What a form still needs, in words that complete "Add ...". */
+export const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
+/** Reps, seconds and metres, each on its own. One that was never measured isn't there. */
+export type Amounts = Partial<Record<TrackingType, number>>;
 
 export interface Exercise {
   /** Never reused, even after the Exercise is deleted. */

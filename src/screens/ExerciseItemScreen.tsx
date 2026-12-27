@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
-import { TRACKING_TYPES, trackingLabels, type TrackingType } from '../exercises/exercise';
+import { missingAmounts, TRACKING_TYPES, trackingLabels, type TrackingType } from '../exercises/exercise';
 import { useExercises } from '../exercises/useExercises';
 import { Button } from '../look/Button';
 import { AmountFields, Choice, Choices, FormScreen, Label, Missing } from '../look/Form';
@@ -14,8 +14,6 @@ import { Words } from '../look/Words';
 import { usePlan, type Days } from '../plan/usePlan';
 import type { ExerciseItem } from '../plan/workout';
 import { useSettings } from '../settings/useSettings';
-
-export const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
 import { DayOver } from './DayOver';
 import { RepeatFields, RepeatNow, type RepeatEntry } from './RepeatFields';
 import { WhichDays } from './WhichDays';

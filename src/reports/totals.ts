@@ -1,4 +1,4 @@
-import type { Category, TrackingType } from '../exercises/exercise';
+import type { Amounts, Category, TrackingType } from '../exercises/exercise';
 import { isIn, type Period } from '../periods/period';
 import { hasFinishedExercise, hasResults, type Session, type SessionExercise } from '../session/session';
 
@@ -19,13 +19,10 @@ export const sessionsOf = (sessions: Session[], exerciseId: number): Session[] =
     }))
     .filter(hasResults);
 
-/** Reps, seconds and metres, each on its own. One that was never measured isn't there. */
-export type Totals = Partial<Record<TrackingType, number>>;
-
 export interface ExerciseTotals {
   exerciseId: number;
   sets: number;
-  totals: Totals;
+  totals: Amounts;
 }
 
 /** For each Exercise of which anything was done, whatever it was called at the time. */

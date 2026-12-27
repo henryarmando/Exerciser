@@ -1,4 +1,4 @@
-import type { Category, TrackingType } from '../exercises/exercise';
+import type { Amounts, Category } from '../exercises/exercise';
 import type { Day } from '../plan/day';
 import type { ExerciseItem, RestItem } from '../plan/workout';
 
@@ -43,7 +43,7 @@ export interface SessionRest extends RestItem {
 /** What was achieved. Everything in it was really done, so all of it counts towards totals. */
 export interface Result {
   /** One for each Set done, each with whatever was measured, in seconds, metres or reps. Never zero. */
-  sets: Partial<Record<TrackingType, number>>[];
+  sets: Amounts[];
   /** In kilograms. */
   weight: number | null;
   /**
@@ -284,7 +284,7 @@ export function latestExercise({ items, part }: SessionInProgress): SessionExerc
 
 export interface Correction {
   /** The Sets really done. */
-  sets: Result['sets'];
+  sets: Amounts[];
   /** How many Sets there were when the user began. Any done since then are kept. */
   replaces: number;
   weight: number | null;
@@ -435,7 +435,7 @@ function withRunStopped(session: SessionInProgress, now: number): SessionItem[] 
 }
 
 /** What was measured. With nothing to measure it, assumes the Target was reached. */
-function setDone({ target, gps }: SessionExercise, session: SessionInProgress, at: number, isGpsOn: boolean): Result['sets'][number] {
+function setDone({ target, gps }: SessionExercise, session: SessionInProgress, at: number, isGpsOn: boolean): Amounts {
   const { covered, partStartedAt } = session;
   if (!gps) return { [target.type]: target.amount };
   const time = (at - partStartedAt) / 1000;

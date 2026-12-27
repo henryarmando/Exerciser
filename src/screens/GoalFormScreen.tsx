@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { totalMeasures } from '../amounts/amounts';
 import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
-import { trackingLabels, type TrackingType } from '../exercises/exercise';
+import { missingAmounts, trackingLabels, type TrackingType } from '../exercises/exercise';
 import { useExercises } from '../exercises/useExercises';
 import { GOAL_PERIODS, goalsOf, isSameGoal, type GoalPeriod } from '../goals/goal';
 import { goalNames } from '../goals/useGoalInWords';
@@ -19,8 +19,6 @@ import { useToday } from '../phone/PhoneContext';
 import { dayOf } from '../plan/day';
 import { useSettings } from '../settings/useSettings';
 import { capitalised } from '../text';
-
-const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
 
 /** Sets a Goal for an Exercise, or changes or deletes one. */
 export function GoalFormScreen({ route, navigation }: NativeStackScreenProps<Screens, 'GoalForm'>) {

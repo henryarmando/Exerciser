@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
-import { TRACKING_TYPES, trackingLabels, type TrackingType } from '../exercises/exercise';
+import { missingAmounts, TRACKING_TYPES, trackingLabels, type Amounts, type TrackingType } from '../exercises/exercise';
 import { useExercises } from '../exercises/useExercises';
 import { Button } from '../look/Button';
 import { AmountFields, Choice, Choices, FormScreen, Label, Missing } from '../look/Form';
@@ -14,7 +14,6 @@ import { usePlan } from '../plan/usePlan';
 import { notPlanned } from '../session/handLog';
 import type { SessionExercise } from '../session/session';
 import { useSettings } from '../settings/useSettings';
-import { missingAmounts } from './ExerciseItemScreen';
 
 /** What is typed for one Set, in every way it could be measured. */
 type SetTexts = Record<TrackingType, string[]>;
@@ -59,7 +58,7 @@ export function HandLogItemScreen({ route, navigation }: NativeStackScreenProps<
   const measures = [type, ...others];
 
   const entered = sets
-    .map((texts, index): SessionExercise['result']['sets'][number] =>
+    .map((texts, index): Amounts =>
       Object.fromEntries(
         measures.flatMap((measure) => {
           const amount = amountFrom(measure, texts[measure], original?.result.sets[index]?.[measure]);
