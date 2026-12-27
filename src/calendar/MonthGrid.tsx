@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSavedData } from '../data/SavedDataContext';
 import { useColors } from '../look/theme';
 import { Words } from '../look/Words';
-import { dateOf, dayInWords, WEEKDAYS, weeksOf, type Day, type Month } from '../plan/day';
+import { dateOf, dayInWords, weeksOf, type Day, type Month } from '../plan/day';
 import { DayMark } from './DayMark';
 import { dayStateOf, dayStates, type DayState } from './dayState';
+import { Weekdays } from './Weekdays';
 
 interface MonthGridProps {
   month: Month;
@@ -16,7 +17,6 @@ interface MonthGridProps {
 /** A month's days in weeks, each with its mark, and what the marks mean. */
 export function MonthGrid({ month, today, onOpen }: MonthGridProps) {
   const { data } = useSavedData();
-  const colors = useColors();
   const { weekStart } = data.settings;
   const weeks = weeksOf(month, weekStart).map((week) =>
     week.map((day) => day && { day, state: dayStateOf(data, day, today) }),
@@ -26,24 +26,7 @@ export function MonthGrid({ month, today, onOpen }: MonthGridProps) {
   return (
     <>
       <View style={styles.grid}>
-        <View style={styles.week}>
-          {[0, 1, 2, 3, 4, 5, 6].map((column) => {
-            const name = WEEKDAYS[(weekStart + column) % 7];
-            return (
-              <Words
-                key={name}
-                accessibilityLabel={name}
-                size={14}
-                weight="semiBold"
-                color={colors.quietText}
-                maxFontSizeMultiplier={1.2} // Seven have to fit side by side
-                style={styles.weekday}
-              >
-                {name.slice(0, 3)}
-              </Words>
-            );
-          })}
-        </View>
+        <Weekdays weekStart={weekStart} />
         {weeks.map((week, index) => (
           <View key={index} style={styles.week}>
             {week.map((each, column) =>
@@ -107,7 +90,6 @@ const styles = StyleSheet.create({
   // Wider than other content, so that each day is at least 48 across on a screen of 360
   grid: { marginHorizontal: -12 },
   week: { flexDirection: 'row' },
-  weekday: { flex: 1, textAlign: 'center', paddingVertical: 6 },
   empty: { flex: 1 },
   day: { flex: 1, minHeight: 64, alignItems: 'center', gap: 2, paddingTop: 2, paddingBottom: 6 },
   number: { minWidth: 32, minHeight: 32, borderRadius: 24, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
