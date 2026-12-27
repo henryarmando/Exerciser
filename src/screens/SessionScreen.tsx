@@ -259,7 +259,7 @@ function RunNote({ run, isPaused }: { run: SessionExercise; isPaused: boolean })
     none: isTimed
       ? "Distance isn't measured, because Exerciser can't use your location."
       : "Distance isn't measured, because Exerciser can't use your location. Tap the button when you're done.",
-    searching: 'Looking for GPS. Go outside, with Location turned on.',
+    searching: "Finding GPS. Distance counts once it's found. Be outside, with Location on.",
     poor: 'GPS signal is poor, so your distance may be off. You can correct it afterwards.',
     good: '',
   };
