@@ -209,14 +209,15 @@ export function createSessionRunner(phone: Phone, saved: SavedDataStore) {
       canMeasure = needsGps(prepare()) && (await phone.location.requestAccess());
       await phone.notifications.requestAccess();
       clock = steadyClock(phone.clock);
-      const launched = prepare();
-      movedAt = tappedAt = touchedAt = now();
       try {
-        running = phone.whileLocked.start({ ...notificationFor(launched), usesLocation: canMeasure });
+        running = phone.whileLocked.start({ ...notificationFor(prepare()), usesLocation: canMeasure });
       } catch {
         return false; // The phone was locked while Android asked about notifications
       }
       allowScreenOff = phone.screen.keepOn();
+      // Only now, because all that can take a while the first time, and the first beep is due at once
+      const launched = prepare();
+      movedAt = tappedAt = touchedAt = now();
       interrupted = null;
       carryOnWith(launched);
       listeners.forEach((listener) => listener());

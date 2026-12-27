@@ -126,6 +126,16 @@ describe('What is heard', () => {
     ]);
   });
 
+  test('three beeps also when starting takes the phone longer, and the countdown is never cut short', async () => {
+    const { phone } = await start([PLANK], { startingTakes: 900 });
+    shows('3');
+    await passTime(phone, 2.9);
+    isDoing('Get ready');
+    expect(phone.heard.map((each) => each.slice(9))).toEqual(['countdown', 'countdown', 'countdown']);
+    await passTime(phone, 0.2);
+    isDoing('Plank');
+  });
+
   test('the last Exercise ends with the Workout sound only, also by hand', async () => {
     const { phone } = await start([PUSH_UPS]);
     await passTime(phone, 10);

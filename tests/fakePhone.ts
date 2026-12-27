@@ -13,6 +13,8 @@ interface Options extends Partial<AppearanceSettings> {
   stopsLockedApps?: boolean;
   /** How long showing or changing the notification takes, in milliseconds. On a real phone that is never nothing. */
   notifyingTakes?: number;
+  /** How long getting ready to run while locked takes, in milliseconds. */
+  startingTakes?: number;
   /** The app was closed while the user was choosing where to save a file. */
   saveWasCutOff?: boolean;
 }
@@ -74,6 +76,7 @@ export function fakePhone({
   allowsNotifications = true,
   stopsLockedApps = false,
   notifyingTakes = 0,
+  startingTakes = 0,
   saveWasCutOff = false,
 }: Options = {}): FakePhone {
   let time = new Date(now).getTime();
@@ -199,7 +202,7 @@ export function fakePhone({
         if (isLocked) throw new Error('Android only allows this while the app is on screen');
         if (options.usesLocation && !locationAllowed) throw new Error('Android refuses location without access');
         const started = (running = { ...options });
-        beBusy(notifyingTakes);
+        beBusy(startingTakes + notifyingTakes);
         return {
           update(notification) {
             Object.assign(started, notification);
