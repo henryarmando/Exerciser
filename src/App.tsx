@@ -16,6 +16,7 @@ import { ExerciseFormScreen } from './screens/ExerciseFormScreen';
 import { ExerciseItemScreen } from './screens/ExerciseItemScreen';
 import { ExercisesScreen } from './screens/ExercisesScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
+import { RestLengthScreen } from './screens/RestLengthScreen';
 import { RestScreen } from './screens/RestScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TodayScreen } from './screens/TodayScreen';
@@ -32,6 +33,7 @@ export type Screens = {
   ExerciseItem: { day: Day; exerciseId: number } | { day: Day; itemId: number };
   Rest: { day: Day; itemId: number };
   WorkoutTime: { day: Day };
+  RestLength: undefined;
 };
 
 const Stack = createNativeStackNavigator<Screens>();
@@ -67,6 +69,7 @@ function AllScreens() {
       <Stack.Screen name="ExerciseItem" component={ExerciseItemScreen} />
       <Stack.Screen name="Rest" component={RestScreen} />
       <Stack.Screen name="WorkoutTime" component={WorkoutTimeScreen} />
+      <Stack.Screen name="RestLength" component={RestLengthScreen} />
     </Stack.Navigator>
   );
 }

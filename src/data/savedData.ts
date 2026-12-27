@@ -3,6 +3,7 @@ import { starterExercises } from '../exercises/starterExercises';
 import type { Day } from '../plan/day';
 import type { Workout } from '../plan/workout';
 import type { Session, SessionInProgress } from '../session/session';
+import type { Settings } from '../settings/settings';
 
 /**
  * Everything the app keeps, stored as one piece of text.
@@ -20,6 +21,7 @@ export interface SavedData {
   /** The plan. What was actually done is stored apart from it. */
   workouts: Record<Day, Workout>;
   nextItemId: number;
+  settings: Settings;
   /** What was done, by the day it was started. A day has at most one Session. */
   sessions: Record<Day, Session>;
   /** As it was when it last changed, so that it can survive the app closing. */
@@ -37,8 +39,16 @@ const upgrades: Record<number, (old: any) => object> = {
     nextExerciseId: starterExercises.length + 1,
   }),
   2: (old) => ({ ...old, version: 3, deletedExercises: [], workouts: {}, nextItemId: 1 }),
-  // PLACEHOLDER: on merging ticket #6, put its step from 3 to 4 here instead.
-  3: (old) => ({ ...old, version: 4 }),
+  3: (old) => ({
+    ...old,
+    version: 4,
+    settings: {
+      units: { distance: 'miles', weight: 'pounds' },
+      weekStart: 1,
+      defaultRest: 60,
+      automaticRests: true,
+    },
+  }),
   4: (old) => ({ ...old, version: 5, sessions: {}, sessionInProgress: null }),
 };
 

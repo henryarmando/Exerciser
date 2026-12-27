@@ -2,7 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { amountFrom, textsFor } from '../amounts/amounts';
+import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
 import { TRACKING_TYPES, trackingLabels, type TrackingType } from '../exercises/exercise';
 import { useExercises } from '../exercises/useExercises';
@@ -11,7 +11,8 @@ import { AmountFields, Choice, Choices, FormScreen, Label, Missing } from '../lo
 import { categoryTints } from '../look/theme';
 import { Words } from '../look/Words';
 import { usePlan } from '../plan/usePlan';
-import { DEFAULT_REST, type ExerciseItem } from '../plan/workout';
+import type { ExerciseItem } from '../plan/workout';
+import { useSettings } from '../settings/useSettings';
 
 const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
 
@@ -20,6 +21,8 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
   const { params } = route;
   const { workout, addExercise, change, remove } = usePlan(params.day);
   const { find } = useExercises();
+  const { settings } = useSettings();
+  const { amountFrom, textsFor } = useAmounts();
   // Kept as it was, so the form doesn't change while it closes after removing
   const [original] = useState(() =>
     'itemId' in params
@@ -33,7 +36,10 @@ export function ExerciseItemScreen({ route, navigation }: NativeStackScreenProps
   const [amount, setAmount] = useState(() => textsFor(type, target?.amount ?? null));
   const [sets, setSets] = useState(() => textsFor('sets', target?.sets ?? 1));
   const [weight, setWeight] = useState(() => textsFor('weight', target?.weight ?? null));
-  const [rest, setRest] = useState(() => textsFor('rest', original?.restBetweenSets ?? DEFAULT_REST));
+  // An item with one Set has had no use for this yet, so it follows the setting until it does
+  const [rest, setRest] = useState(() =>
+    textsFor('rest', original && original.target.sets > 1 ? original.restBetweenSets : settings.defaultRest),
+  );
   const [hasTriedToSave, setHasTriedToSave] = useState(false);
 
   const entered = {
