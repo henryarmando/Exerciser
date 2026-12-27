@@ -936,9 +936,9 @@ def backup():
         sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{DOWNLOADS}/{each}")
     time.sleep(3)
     open_restore()
-    for each, message in ("photo.jpg", "This file isn’t*"), ("hello.txt", "This file isn’t*"), ("half.json", "This backup is damaged*"):
+    for each, message in ("photo.jpg", "This file isn't*"), ("hello.txt", "This file isn't*"), ("half.json", "This backup is damaged*"):
         choose_backup(each)
-        found, _ = any_of("This file isn’t*", "This backup is damaged*", "This file is too large*", "The file couldn’t*", "Replace everything")
+        found, _ = any_of("This file isn't*", "This backup is damaged*", "This file is too large*", "The file couldn't*", "Replace everything")
         picture(f"refused-{each}")
         check(f"{each} is refused", found == message, shown())
     tap("Cancel")
@@ -968,13 +968,13 @@ def backup_cut_off():
     if not any(APP in each for each in in_front()):
         launch()
     tap("Settings", seconds=90)
-    wait_for("Your last backup wasn’t saved*", scroll=True)
+    wait_for("Your last backup wasn't saved*", scroll=True)
     check("Settings says that it wasn't saved", True)
     picture("cut-off")
     if file_name() in files():
         open_restore()
         choose_backup(file_name())
-        found, _ = any_of("This backup is damaged*", "This file isn’t*", "The file couldn’t*", "Replace everything")
+        found, _ = any_of("This backup is damaged*", "This file isn't*", "The file couldn't*", "Replace everything")
         check("What is left of it is refused", found == "This backup is damaged*", f"{found}, {len(read_file(file_name()))} characters")
         tap("Cancel")
     tap("Today")
@@ -999,9 +999,9 @@ def backup_no_space():
         to_downloads()
         fill_storage()
         press_save()
-        found, _ = any_of("Not saved: there isn’t*", "Not saved: something*", "✓ Saved*", "The file couldn’t*", seconds=60, scroll=True)
+        found, _ = any_of("Not saved: there isn't*", "Not saved: something*", "✓ Saved*", "The file couldn't*", seconds=60, scroll=True)
         picture("no-space")
-        check("It says that there isn't enough space", found == "Not saved: there isn’t*", found)
+        check("It says that there isn't enough space", found == "Not saved: there isn't*", found)
         check("No file remains", not files(), files())
     finally:
         sh("rm -f /data/local/tmp/fill*")
