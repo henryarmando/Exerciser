@@ -44,7 +44,9 @@ export function RepeatFields({ day, entry, now, onChange }: RepeatFieldsProps) {
       </Choices>
       {every && (
         <>
-          <Note>{repeatInWords(now?.every === every ? now : { every, anchor: day })}</Note>
+          {(every === 'week' || every === 'month') && (
+            <Note>{repeatInWords(now?.every === every ? now : { every, anchor: day })}</Note>
+          )}
           <Label>Ends</Label>
           <Choices>
             <Choice

@@ -65,7 +65,7 @@ describe('The Streak on Today', () => {
 
   test('shows with nothing planned, and leaves the day and date readable', async () => {
     await openOn('2026-12-24', ['2026-12-19', '2026-12-20', '2026-12-22', '2026-12-23', '2026-12-24']);
-    shows('Nothing planned today');
+    shows('Done for today');
     shows('Thursday');
     shows('24 December');
     showsStreak('Streak: 5 workout days'); // The 21st was a Rest Day, which adds nothing

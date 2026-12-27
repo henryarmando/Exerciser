@@ -41,10 +41,10 @@ function Question({ onKeep, onSpread }: { onKeep(): void; onSpread(): void }) {
       </Words>
       <View style={styles.answers}>
         <View style={styles.answer}>
-          <Button label="✓ Just this day" spoken="Just this day" onPress={onKeep} />
+          <Button label="Just this day" onPress={onKeep} />
         </View>
         <View style={styles.answer}>
-          <Button label="Future days too" spoken="This and future days" onPress={onSpread} />
+          <Button label="Future days too" onPress={onSpread} />
         </View>
       </View>
     </View>

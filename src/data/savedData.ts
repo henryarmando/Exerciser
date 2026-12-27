@@ -80,7 +80,13 @@ const upgrades: Record<number, (old: any) => object> = {
     const savedAt = session && (session.pausedAt ?? session.partStartedAt);
     return { ...old, version: 8, sessionInProgress: session && { ...session, savedAt } };
   },
-  8: (old) => ({ ...old, version: 9 }), // Kept for GPS runs (#10)
+  8: (old) => ({
+    ...old,
+    version: 9,
+    sessions: Object.fromEntries(
+      Object.entries(old.sessions).map(([day, session]: [string, any]) => [day, { ...session, handLogged: false }]),
+    ),
+  }),
   9: (old) => ({ ...old, version: 10, repeatingItems: [], usualTimes: [] }),
 };
 

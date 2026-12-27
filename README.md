@@ -23,7 +23,7 @@ npm run preview      # the app in a browser, for looking at screens
 - `modules/locked-phone` is the phone layer's own Android code, for what must keep working with the screen locked. `scripts/make_sounds.py` makes its sounds.
 - `src/session` is doing a Workout. `session.ts` is what a Session is and how it moves on, as plain data and functions. `sessionRunner.ts` carries it out on the phone. Timers and measuring distance are here too.
 - `src/exercises` is the library of Exercises, and the ones it starts with.
-- `src/plan` is the Workout of each day: its items, their order, its time and how long it takes.
+- `src/plan` is the Workout of each day: its items, their order, its time and how long it takes. `repeat.ts` is one item that Repeats, and `plan.ts` works out any day from those and from what was changed by hand.
 - `src/amounts` turns stored amounts into words, and typed ones into stored amounts.
 - `src/streak` works out the Streak from history, under the Streak Rule in force on each day.
 - `src/settings` is what the user chose in Settings.

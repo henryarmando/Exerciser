@@ -14,7 +14,7 @@ import { usePlan, type Days } from '../plan/usePlan';
 import type { ExerciseItem } from '../plan/workout';
 import { useSettings } from '../settings/useSettings';
 
-const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
+export const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
 import { DayOver } from './DayOver';
 import { RepeatFields, RepeatNow, type RepeatEntry } from './RepeatFields';
 import { WhichDays } from './WhichDays';

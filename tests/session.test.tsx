@@ -70,6 +70,7 @@ test('a Workout is guided from the starting countdown to the end, and is saved',
     startedAt: new Date('2026-12-24T09:00').getTime(),
     duration: 808,
     endedEarly: null,
+    handLogged: false,
     items: [
       {
         id: 1,

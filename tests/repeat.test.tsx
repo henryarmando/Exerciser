@@ -396,7 +396,7 @@ describe('Moving', () => {
     await wait(16);
     const moved = [SIT_UPS, REST('Sit-ups'), PUSH_UPS, REST('Push-ups', 90), SQUATS];
     expect(workout()).toEqual(moved);
-    await tap(FUTURE);
+    await tap('Future days too');
     expect(workout()).toEqual(moved);
     expect(await workoutOnceItIs(phone, '2026-12-26')).toEqual(moved);
     expect(await pastDay('Thursday 24 December')).toEqual([
@@ -432,7 +432,7 @@ describe('Moving', () => {
     await tap('Back');
     await openTab('Today');
     await doAction(PUSH_UPS, 'moveDown');
-    await tap(FUTURE);
+    await tap('Future days too');
     expect(await workoutOnceItIs(phone, '2026-12-25')).toEqual([
       SQUATS, REST('Squats'), PUSH_UPS, REST('Push-ups'), SIT_UPS,
     ]);
@@ -471,7 +471,7 @@ describe('Rests between repeating items', () => {
     await tap('Delete rest');
     expect(await workoutOnceItIs(phone, '2026-12-25')).toEqual([PUSH_UPS, 'Add rest after Push-ups', SQUATS]);
     await tap('Add rest after Push-ups');
-    await tap(FUTURE);
+    await tap('Future days too');
     expect(await workoutOnceItIs(phone, '2026-12-26')).toEqual([PUSH_UPS, REST('Push-ups'), SQUATS]);
   });
 
@@ -702,7 +702,7 @@ describe('What is stored', () => {
     const phone = fakePhone({
       now: '2026-12-24T09:00',
       stored: JSON.stringify({
-        version: 8,
+        version: 9,
         welcomeDismissed: true,
         exercises: [
           { id: 1, name: 'Push-ups', description: '', category: 'Chest', trackingTypes: ['reps'] },

@@ -56,7 +56,7 @@ export function ExerciseContent({ exercise, target, repeats }: ExerciseContentPr
           {exercise.name}
         </Words>
         <View style={styles.detail}>
-          <Words size={16} color={colors.quietText} numberOfLines={1}>
+          <Words size={16} color={colors.quietText} numberOfLines={1} style={styles.sets}>
             {setsAndWeight(target)}
           </Words>
           {repeats && (
@@ -99,6 +99,7 @@ const styles = StyleSheet.create({
   words: { flex: 1 },
   name: { letterSpacing: -0.4 },
   detail: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  sets: { flexShrink: 0, maxWidth: '100%' },
   // Where both don't fit, this is cut short, and its icon still says that it Repeats
   repeats: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
   shrinks: { flexShrink: 1 },

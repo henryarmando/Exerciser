@@ -34,7 +34,7 @@ One round of a **Workout Item**'s **Target** amount. An item has one or more, wi
 _Avoid_: Round, lap
 
 **Repeat**:
-The pattern on which a **Workout Item** recurs: daily, every other day, weekly or monthly. It belongs to the item, not to the **Workout**.
+The pattern on which a **Workout Item** recurs: daily, every other day, weekly or monthly, with an optional last day. It belongs to the item, not to the **Workout**. A change to a repeating item is for just one day, or for that day and future ones.
 _Avoid_: Schedule, recurrence
 
 **Rest**:
