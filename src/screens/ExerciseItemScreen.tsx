@@ -14,7 +14,7 @@ import { usePlan } from '../plan/usePlan';
 import type { ExerciseItem } from '../plan/workout';
 import { useSettings } from '../settings/useSettings';
 
-const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
+export const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
 import { DayOver } from './DayOver';
 
 /** Sets the Target of an Exercise being added to a day, or changes or removes one already there. */
