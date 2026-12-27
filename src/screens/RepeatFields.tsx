@@ -4,7 +4,7 @@ import { DayPicker } from '../calendar/DayPicker';
 import { Choice, Choices, Label } from '../look/Form';
 import { tints, useColors } from '../look/theme';
 import { Words } from '../look/Words';
-import { dayInWords, type Day } from '../plan/day';
+import { dayAndYearInWords, type Day } from '../plan/day';
 import { EVERY, everyLabels, repeatInWords, type Every, type Repeat } from '../plan/repeat';
 
 export interface RepeatEntry {
@@ -66,7 +66,7 @@ export function RepeatFields({ day, entry, now, onChange }: RepeatFieldsProps) {
           </Choices>
           {hasEnd && (
             <View style={styles.end}>
-              <Note>{until ? `Last day: ${dayInWords(until)} ${until.slice(0, 4)}` : 'Choose the last day'}</Note>
+              <Note>{until ? `Last day: ${dayAndYearInWords(until)}` : 'Choose the last day'}</Note>
               <DayPicker chosen={until} first={day} onChoose={(last) => onChange({ ...entry, until: last })} />
             </View>
           )}
@@ -83,7 +83,7 @@ export function RepeatNow({ repeat }: { repeat: Repeat & { until: Day | null } }
     <>
       <Label>Repeat</Label>
       <Note>
-        {`${repeatInWords(repeat)}${until ? `. Last day: ${dayInWords(until)} ${until.slice(0, 4)}` : ''}`}
+        {`${repeatInWords(repeat)}${until ? `. Last day: ${dayAndYearInWords(until)}` : ''}`}
       </Note>
       <Note>To change or stop it, choose "This and future days".</Note>
     </>

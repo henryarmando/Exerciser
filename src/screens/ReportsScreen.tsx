@@ -22,6 +22,7 @@ import { useHistory } from '../reports/useHistory';
 import { usePeriod } from '../reports/usePeriod';
 import { hasResults, isFinished, type Session } from '../session/session';
 import { countExercises } from '../session/words';
+import { streakInWords } from '../streak/streak';
 import { useStreak } from '../streak/useStreak';
 import { ExerciseTotalsList } from './ExerciseTotalsList';
 
@@ -94,9 +95,7 @@ function Numbers({ sessions, period, today }: PartProps) {
         <Figure
           value={streak === 0 ? 'None' : String(streak)}
           name={isNow ? 'day streak' : 'day streak at the end'}
-          spoken={`${isNow ? 'Streak' : 'Streak at the end'}: ${
-            streak === 0 ? 'none' : `${streak} ${streak === 1 ? 'workout day' : 'workout days'}`
-          }`}
+          spoken={`${isNow ? 'Streak' : 'Streak at the end'}: ${streak === 0 ? 'none' : streakInWords(streak)}`}
         />
         <Figure
           value={String(done)}

@@ -1,6 +1,7 @@
 import type { TrackingType } from '../exercises/exercise';
 import type { Target } from '../plan/workout';
 import type { Units } from '../settings/settings';
+import { plural } from '../text';
 
 /**
  * The only place that turns stored amounts into words and typed text into stored amounts.
@@ -33,9 +34,6 @@ const weights: Record<Units['weight'], Unit> = {
   pounds: { size: 0.45359237, one: 'pound', many: 'pounds', short: () => 'lb', field: 'Weight in pounds' },
   kilograms: { size: 1, one: 'kilogram', many: 'kilograms', short: () => 'kg', field: 'Weight in kilograms' },
 };
-
-const plural = (count: number | string, one: string, many = `${one}s`) =>
-  `${count} ${Number(count) === 1 ? one : many}`;
 
 /** "1240" becomes "1,240" */
 const withCommas = (digits: string) => digits.replace(/\B(?=(\d{3})+$)/g, ',');

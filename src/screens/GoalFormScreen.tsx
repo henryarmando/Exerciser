@@ -7,7 +7,7 @@ import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
 import { trackingLabels, type TrackingType } from '../exercises/exercise';
 import { useExercises } from '../exercises/useExercises';
-import { GOAL_PERIODS, goalsOf, type GoalPeriod } from '../goals/goal';
+import { GOAL_PERIODS, goalsOf, isSameGoal, type GoalPeriod } from '../goals/goal';
 import { goalNames } from '../goals/useGoalInWords';
 import { useGoals } from '../goals/useGoals';
 import { Button } from '../look/Button';
@@ -18,6 +18,7 @@ import { periodOf } from '../periods/period';
 import { useToday } from '../phone/PhoneContext';
 import { dayOf } from '../plan/day';
 import { useSettings } from '../settings/useSettings';
+import { capitalised } from '../text';
 
 const missingAmounts: Record<TrackingType, string> = { reps: 'the reps', time: 'a time', distance: 'a distance' };
 
@@ -34,9 +35,8 @@ export function GoalFormScreen({ route, navigation }: NativeStackScreenProps<Scr
 
   /** The amount of the Goal there is now, if there is one. */
   const amountNow = (every: GoalPeriod, type: TrackingType) =>
-    goalsOf(goals, periodOf(every, today, weekStart)).find(
-      (goal) => goal.exerciseId === exerciseId && goal.type === type,
-    )?.amount ?? null;
+    goalsOf(goals, periodOf(every, today, weekStart)).find((goal) => isSameGoal(goal, { exerciseId, every, type }))
+      ?.amount ?? null;
 
   const [type, setType] = useState(edited?.type ?? exercise.trackingTypes[0]);
   const [every, setEvery] = useState<GoalPeriod>(
@@ -89,7 +89,7 @@ export function GoalFormScreen({ route, navigation }: NativeStackScreenProps<Scr
               <Choice
                 key={each}
                 role="radio"
-                label={each.charAt(0).toUpperCase() + each.slice(1)}
+                label={capitalised(each)}
                 tint={categoryTints[exercise.category]}
                 isChosen={each === every}
                 onPress={() => setEvery(each)}

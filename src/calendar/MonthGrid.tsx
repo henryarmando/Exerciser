@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSavedData } from '../data/SavedDataContext';
 import { useColors } from '../look/theme';
 import { Words } from '../look/Words';
-import { dateInWords, dateOf, WEEKDAYS, weekdayOf, weeksOf, type Day, type Month } from '../plan/day';
+import { dateOf, dayInWords, WEEKDAYS, weeksOf, type Day, type Month } from '../plan/day';
 import { DayMark } from './DayMark';
 import { dayStateOf, dayStates, type DayState } from './dayState';
 
@@ -70,11 +70,10 @@ interface DayCellProps {
 
 function DayCell({ day, state, isToday, onPress }: DayCellProps) {
   const colors = useColors();
-  const name = `${WEEKDAYS[weekdayOf(day)]} ${dateInWords(day)}`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${isToday ? 'today, ' : ''}${dayStates[state].toLowerCase()}`}
+      accessibilityLabel={`${dayInWords(day)}, ${isToday ? 'today, ' : ''}${dayStates[state].toLowerCase()}`}
       onPress={onPress}
       style={({ pressed }) => [styles.day, pressed && { opacity: 0.6 }]}
     >

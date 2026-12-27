@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { CATEGORIES, type Category, type Exercise } from '../exercises/exercise';
 import { categoryTints, ink, useColors } from '../look/theme';
 import { Words } from '../look/Words';
+import { capitalised } from '../text';
 
 interface ExerciseListProps {
   exercises: Exercise[];
@@ -59,8 +60,6 @@ function CategoryGroup({ category, exercises, hint, onPress }: CategoryGroupProp
     </View>
   );
 }
-
-const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const styles = StyleSheet.create({
   group: { marginBottom: 24 },

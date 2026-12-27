@@ -1,6 +1,7 @@
 import type { SavedData } from '../data/savedData';
 import { dayBefore, type Day } from '../plan/day';
 import { hasFinishedExercise } from '../session/session';
+import { plural } from '../text';
 
 /** How often there must be a Workout Day. Every other day means never two days in a row without one. */
 export type StreakRule = 'every-day' | 'every-other-day';
@@ -50,6 +51,9 @@ export function streakOn(today: Day, history: StreakHistory): number {
   }
   return count;
 }
+
+/** How long a Streak is: "1 workout day", "12 workout days" */
+export const streakInWords = (streak: number) => plural(streak, 'workout day');
 
 /** The Streak that will be lost at the end of this day unless it becomes a Workout Day, or 0 if none will. */
 export const streakAtRiskOn = (day: Day, history: StreakHistory) =>
