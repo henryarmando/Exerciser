@@ -55,5 +55,5 @@ const styles = StyleSheet.create({
   question: { gap: 10 },
   words: { textAlign: 'center' },
   answers: { flexDirection: 'row', gap: 10 },
-  answer: { flex: 1 },
+  answer: { flexGrow: 1, flexShrink: 1 },
 });
