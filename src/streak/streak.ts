@@ -4,7 +4,8 @@ import { hasFinishedExercise } from '../session/session';
 import { plural } from '../text';
 
 /** How often there must be a Workout Day. Every other day means never two days in a row without one. */
-export type StreakRule = 'every-day' | 'every-other-day';
+export const STREAK_RULES = ['every-day', 'every-other-day'] as const;
+export type StreakRule = (typeof STREAK_RULES)[number];
 
 /** A choice of Streak Rule, in force from this day until the next choice. */
 export interface StreakRuleChange {

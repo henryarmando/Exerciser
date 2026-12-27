@@ -1,6 +1,8 @@
 import { CATEGORIES, TRACKING_TYPES } from '../exercises/exercise';
 import { GOAL_PERIODS } from '../goals/goal';
 import { EVERY } from '../plan/repeat';
+import { DISTANCE_UNITS, WEEK_STARTS, WEIGHT_UNITS } from '../settings/settings';
+import { STREAK_RULES } from '../streak/streak';
 import type { SavedData } from './savedData';
 
 /**
@@ -140,11 +142,11 @@ const hasRightShape = shape({
   usualTimes: listOf(usualTime),
   nextItemId: isId,
   settings: shape({
-    units: shape({ distance: oneOf(['miles', 'kilometres']), weight: oneOf(['pounds', 'kilograms']) }),
-    weekStart: oneOf([0, 1, 6]),
+    units: shape({ distance: oneOf(DISTANCE_UNITS), weight: oneOf(WEIGHT_UNITS) }),
+    weekStart: oneOf(WEEK_STARTS),
     defaultRest: isAmount,
     automaticRests: is('boolean'),
-    streakRules: someOf(shape({ from: orNull(isDay), rule: oneOf(['every-day', 'every-other-day']) })),
+    streakRules: someOf(shape({ from: orNull(isDay), rule: oneOf(STREAK_RULES) })),
     reminders: shape({ workout: is('boolean'), evening: is('boolean'), eveningTime: isTime }),
   }),
   sessions: byDay(session),
