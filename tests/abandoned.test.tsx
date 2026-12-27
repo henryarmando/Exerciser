@@ -137,6 +137,6 @@ describe('A Session that runs past midnight', () => {
     await unlock(phone);
     isDoing('Good call');
     shows('1:15:03');
-    expect(screen.getByRole('button', { name: /^Run, 11\.18 miles in 75 minutes/ })).toBeVisible(); // 17,996 metres
+    expect(screen.getByRole('button', { name: /^Run, 11\.18 miles in 75 minutes, not finished/ })).toBeVisible(); // 17,996 metres
   });
 });

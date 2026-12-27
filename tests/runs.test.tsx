@@ -150,7 +150,7 @@ describe('A run to a Target distance', () => {
     expect(phone.isUsingLocation()).toBe(false);
     await passTime(phone, 60);
     await tap('End workout');
-    shows('Ended early, 1 of 2 exercises done');
+    shows('Ended early, 0 of 2 exercises done');
     expect(done(phone).items[0].result.sets).toEqual([{ distance: expect.closeTo(200, 1), time: 51 }]);
   });
 });
