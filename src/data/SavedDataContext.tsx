@@ -1,33 +1,59 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
 
+import type { Storage } from '../phone/Phone';
 import { usePhone } from '../phone/PhoneContext';
 import { UnreadableDataScreen } from '../screens/UnreadableDataScreen';
 import { parse, type SavedData } from './savedData';
 
-interface SavedDataAccess {
-  data: SavedData;
+/**
+ * What the app has saved. It is kept outside the screens, because a Session also saves
+ * while the phone is locked and nothing is being drawn.
+ */
+export interface SavedDataStore {
+  /** Always the latest, and the same object until something changes. */
+  current(): SavedData;
   save(changes: Partial<Omit<SavedData, 'version'>>): void;
+  onChange(listener: () => void): () => void;
 }
 
-const SavedDataContext = createContext<SavedDataAccess | null>(null);
+const SavedDataContext = createContext<SavedDataStore | null>(null);
 
 /** Loads what the app saved last time. If that can't be read, it is left untouched. */
 export function SavedDataProvider({ children }: { children: ReactNode }) {
   const { storage } = usePhone();
-  const [loaded, setLoaded] = useState(() => parse(storage.read()));
-
-  if (loaded.state !== 'ready') return <UnreadableDataScreen reason={loaded.state} />;
-
-  const save: SavedDataAccess['save'] = (changes) => {
-    const data = { ...loaded.data, ...changes };
-    storage.write(JSON.stringify(data));
-    setLoaded({ state: 'ready', data });
-  };
-  return <SavedDataContext.Provider value={{ data: loaded.data, save }}>{children}</SavedDataContext.Provider>;
+  const [opened] = useState(() => {
+    const loaded = parse(storage.read());
+    return loaded.state === 'ready' ? createStore(storage, loaded.data) : loaded.state;
+  });
+  if (typeof opened === 'string') return <UnreadableDataScreen reason={opened} />;
+  return <SavedDataContext.Provider value={opened}>{children}</SavedDataContext.Provider>;
 }
 
-export function useSavedData(): SavedDataAccess {
-  const access = useContext(SavedDataContext);
-  if (!access) throw new Error('useSavedData must be used inside SavedDataProvider');
-  return access;
+function createStore(storage: Storage, loaded: SavedData): SavedDataStore {
+  let data = loaded;
+  const listeners = new Set<() => void>();
+  return {
+    current: () => data,
+    save(changes) {
+      const changed = { ...data, ...changes };
+      storage.write(JSON.stringify(changed));
+      data = changed;
+      listeners.forEach((listener) => listener());
+    },
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+export function useSavedDataStore(): SavedDataStore {
+  const store = useContext(SavedDataContext);
+  if (!store) throw new Error('Saved data must be used inside SavedDataProvider');
+  return store;
+}
+
+export function useSavedData() {
+  const store = useSavedDataStore();
+  return { data: useSyncExternalStore(store.onChange, store.current), save: store.save };
 }

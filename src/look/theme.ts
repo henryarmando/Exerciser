@@ -36,6 +36,16 @@ const light = {
   restLine: '#eadfdb',
   selectedTab: tints.chest,
   selectedTabText: ink,
+  timer: {
+    ground: coral,
+    text: ink,
+    arc: '#ffffff',
+    track: '#f0553a',
+    mainButton: ink,
+    mainButtonText: '#ffffff',
+    button: tints.chest,
+    buttonText: ink,
+  },
 };
 
 const dark: typeof light = {
@@ -47,6 +57,16 @@ const dark: typeof light = {
   restLine: '#4d3a34',
   selectedTab: coral,
   selectedTabText: ink,
+  timer: {
+    ground: ink,
+    text: '#fff4f0',
+    arc: coral,
+    track: '#4d3a34',
+    mainButton: coral,
+    mainButtonText: ink,
+    button: '#33231f',
+    buttonText: '#fff4f0',
+  },
 };
 
 export function useColors() {

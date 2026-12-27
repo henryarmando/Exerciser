@@ -1,9 +1,9 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { roughDuration } from '../amounts/amounts';
+import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
 import { useSavedData } from '../data/SavedDataContext';
 import { Button } from '../look/Button';
@@ -17,6 +17,7 @@ import { estimateSeconds } from '../plan/estimate';
 import { timeInWords } from '../plan/timeOfDay';
 import { usePlan } from '../plan/usePlan';
 import type { Workout } from '../plan/workout';
+import { useSession } from '../session/SessionContext';
 import { WorkoutList } from './WorkoutList';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -25,36 +26,42 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-/** Doing a Workout comes in a later version. Until then, the button says so. */
-const NOT_YET = "Guided workouts aren't ready yet. For now, follow your list from top to bottom.";
-
 export function TodayScreen() {
   const { navigate } = useNavigation<NativeStackNavigationProp<Screens>>();
   const today = useToday();
   const day = dayOf(today);
   const { workout } = usePlan(day);
   const { data } = useSavedData();
-  const [hasTriedToStart, setHasTriedToStart] = useState(false);
+  const { amountInWords } = useAmounts();
+  const { session, start } = useSession();
   const isPlanned = workout !== undefined;
+  const done = data.sessions[day];
+
+  async function startWorkout() {
+    if (await start(day)) navigate('Session', { day });
+  }
+
+  function footer() {
+    // Maybe one from before midnight, or of a plan that has been emptied since
+    if (session) {
+      return <Button label="Return to workout" kind="main" onPress={() => navigate('Session', { day: session.day })} />;
+    }
+    if (!isPlanned) {
+      return <Button label="Add exercise" kind="main" onPress={() => navigate('ChooseExercise', { day })} />;
+    }
+    if (!done) return <Button label="Start workout" kind="main" onPress={startWorkout} />;
+    return (
+      <Words size={17} weight="semiBold" style={styles.done}>
+        {`✓ Today's workout is done, in ${amountInWords({ type: 'time', amount: done.duration })}.`}
+      </Words>
+    );
+  }
 
   return (
     <TabScreen
       title={WEEKDAYS[today.getDay()]}
       subtitle={workout ? workoutSummary(workout) : `${today.getDate()} ${MONTHS[today.getMonth()]}`}
-      footer={
-        isPlanned ? (
-          <>
-            {hasTriedToStart && (
-              <Words accessibilityRole="alert" size={16} weight="semiBold" style={styles.notYet}>
-                {NOT_YET}
-              </Words>
-            )}
-            <Button label="Start workout" kind="main" onPress={() => setHasTriedToStart(true)} />
-          </>
-        ) : (
-          <Button label="Add exercise" kind="main" onPress={() => navigate('ChooseExercise', { day })} />
-        )
-      }
+      footer={footer()}
     >
       {isPlanned ? (
         <WorkoutList key={day} day={day} />
@@ -98,7 +105,7 @@ function Welcome() {
 }
 
 const styles = StyleSheet.create({
-  notYet: { textAlign: 'center', lineHeight: 21 },
+  done: { textAlign: 'center', lineHeight: 23, paddingVertical: 14 },
   welcome: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 34, padding: 10, paddingLeft: 24 },
   welcomeText: { flex: 1, lineHeight: 21 },
   gotIt: { minHeight: 48, borderRadius: 24, paddingHorizontal: 20, justifyContent: 'center' },

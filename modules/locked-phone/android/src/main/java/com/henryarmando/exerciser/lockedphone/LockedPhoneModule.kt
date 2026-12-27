@@ -70,8 +70,15 @@ class LockedPhoneModule : Module() {
       }
     }
 
-    Function("startRunningLocked") { title: String, text: String, withLocation: Boolean, endsAt: Double? ->
-      LockedPhoneService.start(context, title, text, withLocation, endsAt?.toLong() ?: 0)
+    Function("startRunningLocked") { title: String, text: String, clockAt: Double?, countsDown: Boolean, withLocation: Boolean ->
+      LockedPhoneService.start(context, LockedPhoneService.Content(title, text, clockAt?.toLong(), countsDown), withLocation)
+    }
+
+    // Android refuses to start a service from the background, but lets a running one change its notification.
+    Function("updateRunningLocked") { title: String, text: String, clockAt: Double?, countsDown: Boolean ->
+      val content = LockedPhoneService.Content(title, text, clockAt?.toLong(), countsDown)
+      handler.post { LockedPhoneService.update(content) }
+      Unit
     }
 
     Function("stopRunningLocked") {
@@ -80,6 +87,8 @@ class LockedPhoneModule : Module() {
       handler.postDelayed({ LockedPhoneService.stopIfUnwanted() }, sounds?.msUntilQuiet ?: 0)
       Unit
     }
+
+    Function("elapsedRealtime") { SystemClock.elapsedRealtime().toDouble() }
 
     Function("wakeAfter") { id: Int, milliseconds: Double ->
       handler.post {

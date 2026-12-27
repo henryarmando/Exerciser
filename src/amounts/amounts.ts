@@ -62,6 +62,15 @@ export function roughDuration(seconds: number) {
   return `about ${words.filter(Boolean).join(' ')}`;
 }
 
+/** As on a timer: "3:24", "1:05:00" */
+export function onTimer(seconds: number) {
+  const [minutes, rest] = minutesAndSeconds(seconds);
+  const two = (number: number) => String(number).padStart(2, '0');
+  return minutes < 60
+    ? `${minutes}:${two(rest)}`
+    : `${Math.floor(minutes / 60)}:${two(minutes % 60)}:${two(rest)}`;
+}
+
 /** Everything that is typed as a number. `rest` is any Rest, between Exercises or Sets. */
 export type Measure = TrackingType | 'weight' | 'sets' | 'rest';
 
@@ -126,8 +135,11 @@ export function amountsIn(units: Units) {
     return amount === null ? fields.map(() => '') : toTexts(amount);
   }
 
+  const weightInWords = (amount: number) => inWords(weight, amount);
+
   return {
     amountInWords,
+    weightInWords,
     textsFor,
 
     /** The large number and the small unit under it, such as "1:30" and "min". */
@@ -153,8 +165,16 @@ export function amountsIn(units: Units) {
     /** The whole Target, for a screen reader: "10 reps, 3 sets, 15 pounds" */
     targetInWords(target: Target) {
       const words = [amountInWords(target), plural(target.sets, 'set')];
-      if (target.weight !== null) words.push(inWords(weight, target.weight));
+      if (target.weight !== null) words.push(weightInWords(target.weight));
       return words.join(', ');
+    },
+
+    /** The Target in the middle of a sentence: "3 sets of 15", "5 minutes", "12 reps with 20 pounds" */
+    targetInPhrase(target: Target) {
+      const { type, amount, sets } = target;
+      const each = type === 'reps' && sets > 1 ? String(amount) : amountInWords(target);
+      const words = sets > 1 ? `${plural(sets, 'set')} of ${each}` : each;
+      return target.weight === null ? words : `${words} with ${weightInWords(target.weight)}`;
     },
 
     fieldsFor: (measure: Measure) => entries[measure].fields,
