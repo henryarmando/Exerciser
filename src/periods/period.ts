@@ -1,4 +1,4 @@
-import { weekdayOf, type Day } from '../plan/day';
+import { daysBetween, weekdayOf, type Day } from '../plan/day';
 import type { WeekStart } from '../settings/settings';
 
 export const PERIOD_KINDS = ['day', 'week', 'month', 'year'] as const;
@@ -97,8 +97,6 @@ const numbersOf = (day: Day) => day.split('-').map(Number);
 /** Months and dates past either end run on into the next or last ones. In UTC, where every day has 24 hours. */
 const dayAt = (year: number, month: number, date: number): Day =>
   new Date(Date.UTC(year, month - 1, date)).toISOString().slice(0, 10);
-
-const daysBetween = (from: Day, to: Day) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
 
 function startingAt(kind: PeriodKind, year: number, month: number, date: number): Period {
   const last = {

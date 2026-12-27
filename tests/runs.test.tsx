@@ -431,7 +431,7 @@ describe('Planning', () => {
     await passTime(phone, 1);
     await tap('Complete exercise');
     const { version, workouts, sessions } = saved(phone);
-    expect(version).toBe(10);
+    expect(version).toBe(11);
     expect(workouts[DAY].items.map(({ gps }: { gps?: boolean }) => gps)).toEqual([true, undefined, false, false]);
     expect(sessions['2026-12-23'].items[0].gps).toBe(false);
     expect(sessions[DAY].items[0].result.sets).toEqual([{ distance: 1609.344 }]);

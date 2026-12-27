@@ -18,6 +18,7 @@ import { hasResults, type Session } from '../session/session';
 import { useSession } from '../session/SessionContext';
 import { StreakPill } from '../streak/StreakPill';
 import { useStreak } from '../streak/useStreak';
+import { useFutureDaysQuestion } from './FutureDaysQuestion';
 import { WorkoutList } from './WorkoutList';
 
 export function TodayScreen() {
@@ -25,6 +26,7 @@ export function TodayScreen() {
   const today = useToday();
   const day = dayOf(today);
   const { workout } = usePlan(day);
+  const { question, onArrange } = useFutureDaysQuestion(day);
   const { data } = useSavedData();
   const { amountInWords } = useAmounts();
   const { session, start } = useSession();
@@ -68,10 +70,15 @@ export function TodayScreen() {
       title={WEEKDAYS[today.getDay()]}
       subtitle={workout ? workoutSummary(workout) : dateInWords(day)}
       action={<StreakPill streak={streak} />}
-      footer={footer()}
+      footer={
+        <>
+          {question}
+          {footer()}
+        </>
+      }
     >
       {isPlanned ? (
-        <WorkoutList key={day} day={day} />
+        <WorkoutList key={day} day={day} onArrange={onArrange} />
       ) : (
         <EmptyState
           icon="today"

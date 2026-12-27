@@ -481,7 +481,7 @@ test('Sessions from the version before are kept, as done with the app', async ()
   await tap('Push-ups, 10 reps');
   await type('Number of reps', '9');
   await tap('Save');
-  expect(saved(phone).version).toBe(10);
+  expect(saved(phone).version).toBe(11);
   expect(saved(phone).sessions['2026-12-22']).toEqual({
     ...session('2026-12-22', [pushUps(9)]),
     handLogged: false,

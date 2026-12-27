@@ -22,6 +22,7 @@ import { usePlan } from '../plan/usePlan';
 import { canLogByHand } from '../session/handLog';
 import { useSession } from '../session/SessionContext';
 import { DayResults } from './DayResults';
+import { useFutureDaysQuestion } from './FutureDaysQuestion';
 import { PastWorkout } from './PastWorkout';
 import { WorkoutList } from './WorkoutList';
 
@@ -33,6 +34,7 @@ export function DayScreen({ route, navigation }: NativeStackScreenProps<Screens,
   const today = dayOf(useToday());
   const { data } = useSavedData();
   const { workout, isOver } = usePlan(day);
+  const { question, onArrange } = useFutureDaysQuestion(day);
   const { session: current } = useSession();
   const { amountInWords } = useAmounts();
   const state = dayStateOf(data, day, today);
@@ -71,7 +73,16 @@ export function DayScreen({ route, navigation }: NativeStackScreenProps<Screens,
         title={WEEKDAYS[weekdayOf(day)]}
         subtitle={today.startsWith(year) ? dateInWords(day) : `${dateInWords(day)} ${year}`}
         action={<Button label="Back" kind="header" onPress={navigation.goBack} />}
-        footer={footer()}
+        footer={
+          question ? (
+            <>
+              {question}
+              {footer()}
+            </>
+          ) : (
+            footer()
+          )
+        }
       >
         {state === 'nothing' ? (
           <EmptyState
@@ -128,7 +139,7 @@ export function DayScreen({ route, navigation }: NativeStackScreenProps<Screens,
             <Words size={17} color={colors.quietText} style={styles.time}>
               {workout.time ? `At ${timeInWords(workout.time)}` : 'Any time'}
             </Words>
-            {isOver ? <PastWorkout items={workout.items} /> : <WorkoutList day={day} />}
+            {isOver ? <PastWorkout items={workout.items} /> : <WorkoutList day={day} onArrange={onArrange} />}
           </Section>
         )}
       </TabScreen>

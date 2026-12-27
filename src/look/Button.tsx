@@ -29,7 +29,7 @@ export function Button({ label, spoken, onPress, kind = 'quiet' }: ButtonProps) 
       onPress={onPress}
       style={({ pressed }) => [styles[kind], { backgroundColor: background, opacity: pressed ? 0.7 : 1 }]}
     >
-      <Words size={kind === 'main' ? 23 : 17} weight={kind === 'quiet' ? 'semiBold' : 'bold'} color={text}>
+      <Words size={kind === 'main' ? 23 : 17} weight={kind === 'quiet' ? 'semiBold' : 'bold'} color={text} style={styles.label}>
         {label}
       </Words>
     </Pressable>
@@ -39,6 +39,7 @@ export function Button({ label, spoken, onPress, kind = 'quiet' }: ButtonProps) 
 const shape = { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 } as const;
 
 const styles = StyleSheet.create({
+  label: { textAlign: 'center' },
   main: { ...shape, minHeight: 74, borderRadius: 37 },
   quiet: { ...shape, minHeight: 56, borderRadius: 28 },
   header: { ...shape, minHeight: 48, borderRadius: 24 },

@@ -6,19 +6,22 @@ import { useAmounts } from '../amounts/useAmounts';
 import type { Screens } from '../App';
 import { Button } from '../look/Button';
 import { AmountFields, FormScreen, Missing } from '../look/Form';
-import { usePlan } from '../plan/usePlan';
+import { usePlan, type Days } from '../plan/usePlan';
 import type { RestItem } from '../plan/workout';
 import { DayOver } from './DayOver';
+import { WhichDays } from './WhichDays';
 
 /** Changes or deletes a Rest in a day's Workout. */
 export function RestScreen({ route, navigation }: NativeStackScreenProps<Screens, 'Rest'>) {
   const { day, itemId } = route.params;
-  const { workout, isOver, change, remove } = usePlan(day);
+  const { workout, isOver, isRepeatingRest, changeRest, remove } = usePlan(day);
   const { amountFrom, textsFor } = useAmounts();
   // Kept as it was, so the form doesn't change while it closes after deleting
   const [original] = useState(
     () => workout!.items.find((item): item is RestItem => item.kind === 'rest' && item.id === itemId)!,
   );
+  const [isRepeating] = useState(() => isRepeatingRest(itemId));
+  const [days, setDays] = useState<Days>('this');
   const [texts, setTexts] = useState(() => textsFor('rest', original.seconds));
   const [hasTriedToSave, setHasTriedToSave] = useState(false);
   const seconds = amountFrom('rest', texts);
@@ -28,13 +31,13 @@ export function RestScreen({ route, navigation }: NativeStackScreenProps<Screens
       setHasTriedToSave(true);
       return;
     }
-    change({ ...original, seconds });
+    changeRest(itemId, seconds, days);
     navigation.goBack();
   }
 
   function deleteRest() {
     navigation.goBack();
-    remove(itemId);
+    remove(itemId, days);
   }
 
   if (isOver) return <DayOver onClose={navigation.goBack} />;
@@ -50,6 +53,7 @@ export function RestScreen({ route, navigation }: NativeStackScreenProps<Screens
         </>
       }
     >
+      {isRepeating && <WhichDays days={days} onChoose={setDays} />}
       <AmountFields measure="rest" texts={texts} onChange={setTexts} />
       <View style={styles.delete}>
         <Button label="Delete rest" onPress={deleteRest} />
