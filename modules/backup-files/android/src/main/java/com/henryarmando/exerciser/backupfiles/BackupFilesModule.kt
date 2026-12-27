@@ -178,11 +178,20 @@ class BackupFilesModule : Module() {
     false
   }
 
-  private fun delete(file: Uri) {
+  /** Empties the file first, because on a full phone Android needs some room even to delete one. */
+  private suspend fun delete(file: Uri) {
     try {
-      DocumentsContract.deleteDocument(resolver, file)
+      openToWrite(file).close()
     } catch (_: Exception) {
-      // Not every app lets files be deleted. What is left can't be restored by mistake: it is incomplete.
+      // Then deleting it may still work
+    }
+    repeat(3) { attempt ->
+      if (attempt > 0) delay(500)
+      try {
+        if (DocumentsContract.deleteDocument(resolver, file)) return
+      } catch (_: Exception) {
+        // Not every app lets files be deleted. What is left can't be restored by mistake: it is incomplete.
+      }
     }
   }
 
